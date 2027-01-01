@@ -1,0 +1,55 @@
+# RLCraft - Extreme Survival · messages.yml (UTF-8, MiniMessage)
+config-version: 1
+
+prefix: "<dark_gray>[</dark_gray><gradient:#d63031:#800000><bold>RLCraft</bold></gradient><dark_gray>]</dark_gray> "
+
+command:
+  no-permission: "<prefix><red>Bạn không có quyền sử dụng lệnh này (<gray><permission></gray>).</red>"
+  player-only: "<prefix><red>Lệnh này chỉ dành cho người chơi trong game.</red>"
+  player-not-found: "<prefix><red>Không tìm thấy người chơi <white><player></white>.</red>"
+  module-disabled: "<prefix><yellow>Module <white><module></white> hiện đang tắt trong config.yml.</yellow>"
+  reload-ok: "<prefix><green>Đã tải lại cấu hình an toàn trong <white><ms>ms</white>.</green> <gray>Modules: <modules></gray>"
+  reload-fail: "<prefix><red>Reload bị huỷ (giữ nguyên cấu hình cũ): <white><error></white></red>"
+  unknown-item: "<prefix><red>Không có vật phẩm tuỳ chỉnh tên <white><item></white>.</red>"
+  give-ok: "<prefix><green>Đã trao <white><amount>x <item></white> cho <white><player></white>.</green>"
+  spawn-ok: "<prefix><green>Đã triệu hồi <white><mob></white> tại thế giới <white><world></white>.</green>"
+  help-header: "<gold><bold>══════ RLCraft Extreme Survival ══════</bold></gold>"
+  help-profile: "<gray>/rlcraft profile [người chơi]</gray> <dark_gray>-</dark_gray> <white>Mở GUI hồ sơ & kỹ năng</white>"
+  help-stats: "<gray>/rlcraft stats [người chơi]</gray> <dark_gray>-</dark_gray> <white>Xem nhanh chỉ số sinh tồn</white>"
+  help-reload: "<gray>/rlcraft reload</gray> <dark_gray>-</dark_gray> <white>Tải lại cấu hình an toàn</white>"
+  help-give: "<gray>/rlcraft give <người chơi> <item> [số lượng]</gray> <dark_gray>-</dark_gray> <white>Trao vật phẩm</white>"
+  help-spawn: "<gray>/rlcraft spawn <mob> [người chơi | world x y z]</gray> <dark_gray>-</dark_gray> <white>Triệu hồi quái</white>"
+  help-event: "<gray>/rlcraft event <list|start|stop> [id] [world]</gray> <dark_gray>-</dark_gray> <white>Quản lý sự kiện</white>"
+  help-dungeon: "<gray>/rlcraft dungeon <list|place|remove|info></gray> <dark_gray>-</dark_gray> <white>Quản lý dungeon</white>"
+  help-debug: "<gray>/rlcraft debug [module|player <tên>]</gray> <dark_gray>-</dark_gray> <white>Gỡ lỗi từng hệ thống</white>"
+  stats-header: "<gold><bold>Chỉ số của <player>:</bold></gold>"
+  stats-survival: "<gray>Nhiệt: <white><temp>/100</white> | Khát: <white><thirst>/20</white> | Mệt mỏi: <white><fatigue>%</white></gray>"
+
+survival:
+  temp-cold-warn: "<prefix><aqua>Bạn đang bị lạnh! Hãy tìm lửa trại hoặc mặc giáp giữ nhiệt.</aqua>"
+  temp-hot-warn: "<prefix><gold>Bạn đang quá nóng! Hãy tìm bóng râm, nước hoặc uống nước lọc.</gold>"
+  thirst-low: "<prefix><yellow>Bạn đang rất khát nước! Hãy uống nước lọc hoặc tìm nguồn nước.</yellow>"
+  raw-water-warning: "<prefix><gray>Bạn vừa uống nước chưa lọc... có thể bị nhiễm khuẩn.</gray>"
+  canteen-refilled: "<prefix><aqua>Đã đổ đầy bi-đông nước.</aqua>"
+  condition-inflicted: "<prefix><red><icon> Bạn bị <bold><condition></bold> trong <white><seconds>s</white>!</red>"
+  condition-cured: "<prefix><green>Đã chữa khỏi trạng thái <bold><condition></bold>.</green>"
+  condition-ended: "<prefix><gray>Trạng thái <white><condition></white> đã kết thúc.</gray>"
+  sleep-tired: "<prefix><yellow>Bạn đang thiếu ngủ trầm trọng! Hãy nghỉ ngơi trên giường.</yellow>"
+  sleep-rested: "<prefix><green>Bạn đã ngủ ngon và hồi phục hoàn toàn thể lực.</green>"
+
+progression:
+  level-up: "<prefix><gold><bold>★ LÊN CẤP!</bold></gold> <yellow><icon> <skill></yellow> đạt cấp <green><bold><level></bold></green>!"
+  equipment-locked: "<prefix><red>Chưa đủ cấp để sử dụng trang bị này! Cần: <yellow><requirements></yellow></red>"
+
+mob:
+  boss-defeated: "<prefix><gold><bold>☠ HẠ GỤC BOSS!</bold></gold> <boss> <gray>đã bị tiêu diệt!</gray>"
+
+event:
+  started: "<prefix><red><bold>⚠ SỰ KIỆN: <event></bold></red> <gray>đã bắt đầu tại <white><world></white> (<yellow><duration></yellow>)!</gray>"
+  ended: "<prefix><green>Sự kiện <bold><event></bold> đã kết thúc. Người sống sót nhận được XP!</green>"
+  dungeon-found: "<prefix><gold>Một hầm ngục cổ đại vừa được phát hiện (<white><id></white>)!</gold>"
+
+item:
+  used: "<prefix><green>Đã sử dụng <item><green>.</green>"
+  on-cooldown: "<prefix><yellow>Vật phẩm đang hồi chiêu (<white><seconds>s</white>).</yellow>"
+  canteen-empty: "<prefix><yellow>Bi-đông đã hết nước! Hãy nhấp phải vào nguồn nước để đổ đầy.</yellow>"

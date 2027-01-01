@@ -1,0 +1,42 @@
+name: RLCraft
+version: '${version}'
+main: dev.rlcraft.extreme.RLCraftPlugin
+api-version: '26.3'
+authors: [RLCraft Team]
+description: 'RLCraft - Extreme Survival cho Paper 26.3'
+
+commands:
+  rlcraft:
+    description: Lệnh chính của RLCraft Extreme Survival
+    usage: /rlcraft [help|reload|profile|stats|give|spawn|event|dungeon|debug]
+    aliases: [rlc]
+
+permissions:
+  rlcraft.admin:
+    description: Toàn quyền quản trị RLCraft
+    default: op
+    children:
+      rlcraft.reload: true
+      rlcraft.give: true
+      rlcraft.spawn: true
+      rlcraft.event: true
+      rlcraft.debug: true
+      rlcraft.player: true
+  rlcraft.reload:
+    description: Tải lại cấu hình an toàn
+    default: op
+  rlcraft.give:
+    description: Trao vật phẩm tuỳ chỉnh
+    default: op
+  rlcraft.spawn:
+    description: Triệu hồi quái vật tuỳ chỉnh
+    default: op
+  rlcraft.event:
+    description: Quản lý sự kiện ngẫu nhiên
+    default: op
+  rlcraft.debug:
+    description: Bật/tắt chế độ debug
+    default: op
+  rlcraft.player:
+    description: Xem hồ sơ và chỉ số cá nhân
+    default: true

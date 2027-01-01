@@ -1,0 +1,28 @@
+# Cấu hình dungeon từ file .nbt do admin cung cấp trong plugins/RLCraft/structures/
+# Plugin KHÔNG tự xây block tuỳ tiện; chỉ đặt các file .nbt đã được khai báo và tồn tại trên đĩa.
+settings:
+  max-total: 25
+  max-per-world: 10
+  min-distance-from-spawn: 200
+  min-distance-between: 180
+
+structures:
+  ancient_crypt:
+    file: ancient_crypt.nbt
+    name: "Hầm Mộ Cổ Đại"
+    underground: true
+    min-y: -25
+    max-y: 40
+    chunk-chance: 0.002
+    worlds:
+      - world
+    biomes: []
+    mini-boss: cursed_champion
+    final-boss: abyssal_warden
+    loot:
+      - { item: bandage, min: 2, max: 4, chance: 0.85 }
+      - { item: antibiotic, min: 1, max: 2, chance: 0.6 }
+      - { item: purified_water, min: 2, max: 3, chance: 0.8 }
+      - { item: shadow_dagger, min: 1, max: 1, chance: 0.25 }
+      - { item: blood_greatsword, min: 1, max: 1, chance: 0.12 }
+      - { item: DIAMOND, min: 2, max: 5, chance: 0.5 }

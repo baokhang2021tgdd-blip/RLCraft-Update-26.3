@@ -1,0 +1,168 @@
+# RLCraft - Extreme Survival (Paper 26.3)
+# Plugin KHÔNG BAO GIỜ tự ghi đè file này khi reload hoặc cập nhật.
+config-version: 1
+
+# Bộ lọc thế giới để tránh xung đột với plugin quản lý thế giới (lobby, creative, minigame...)
+worlds:
+  mode: blacklist
+  list:
+    - lobby
+    - hub
+
+# Lưu trữ dữ liệu (SQLite mặc định, có driver sẵn trong Paper 26.3)
+storage:
+  type: sqlite
+  sqlite-file: data.db
+  fallback-to-yaml: true
+  autosave-minutes: 5
+
+# Bật/tắt từng module độc lập (có thể đổi rồi /rlcraft reload)
+modules:
+  temperature: true
+  thirst: true
+  conditions: true
+  sleep: true
+  progression: true
+  mobs: true
+  events: true
+  dungeons: true
+  items: true
+  ui: true
+
+# Debug theo từng module: temperature, thirst, conditions, sleep, progression, mobs, events, dungeons, items, ui, all
+debug:
+  console: true
+  modules: []
+
+# Giao diện người dùng
+ui:
+  actionbar:
+    enabled: true
+    interval-seconds: 1
+  scoreboard:
+    # Tắt mặc định để tránh xung đột với plugin scoreboard khác
+    enabled: false
+    respect-other-scoreboards: true
+    interval-seconds: 2
+    title: "<gradient:#ff4d4d:#8b0000><bold>⚔ RLCRAFT ⚔</bold></gradient>"
+
+temperature:
+  interval-seconds: 3
+  block-scan-radius: 3
+  adjust-rate-per-cycle: 2.5
+  extreme-damage: 1.5
+  nether-base: 82.0
+  end-base: 36.0
+  day-offset: 5.0
+  night-offset: -8.0
+  cave-offset: -6.0
+  rain-offset: -5.0
+  snow-storm-offset: -10.0
+  altitude-per-10-blocks: -1.2
+  thresholds:
+    cold-warn: 30.0
+    cold-severe: 15.0
+    hot-warn: 70.0
+    hot-severe: 85.0
+
+thirst:
+  interval-seconds: 5
+  dehydration-damage: 1.0
+  drain:
+    base-per-cycle: 0.22
+    sprint-bonus: 0.25
+    heat-bonus: 0.30
+  raw-water:
+    infection-chance: 0.20
+    poison-chance: 0.12
+
+conditions:
+  bleeding:
+    min-damage: 3.0
+    chance-on-hit: 0.12
+    duration-seconds: 30
+    damage: 0.75
+  infection:
+    chance-on-zombie: 0.18
+    duration-seconds: 90
+  poisoning:
+    chance-on-mob: 0.25
+    chance-on-raw-food: 0.30
+    duration-seconds: 25
+    damage: 0.5
+
+sleep:
+  interval-seconds: 15
+  fatigue-per-cycle: 0.5
+  thresholds:
+    warn: 65.0
+    severe: 85.0
+
+progression:
+  ignore-spawner-xp: true
+  curve:
+    base-xp: 100.0
+    exponent: 1.35
+    max-level: 50
+  vanilla-requirements:
+    IRON_SWORD: { combat: 2 }
+    IRON_PICKAXE: { mining: 2 }
+    DIAMOND_SWORD: { combat: 8 }
+    DIAMOND_PICKAXE: { mining: 8 }
+    DIAMOND_HELMET: { defense: 8 }
+    DIAMOND_CHESTPLATE: { defense: 8 }
+    DIAMOND_LEGGINGS: { defense: 8 }
+    DIAMOND_BOOTS: { defense: 8 }
+    NETHERITE_SWORD: { combat: 15 }
+    NETHERITE_PICKAXE: { mining: 15 }
+    NETHERITE_HELMET: { defense: 15 }
+    NETHERITE_CHESTPLATE: { defense: 15 }
+    NETHERITE_LEGGINGS: { defense: 15 }
+    NETHERITE_BOOTS: { defense: 15 }
+
+mobs:
+  max-active: 120
+  despawn-distance: 96
+
+events:
+  check-interval-seconds: 20
+  list:
+    blood_moon:
+      enabled: true
+      night-only: true
+      chance-per-check: 0.008
+      duration-seconds: 240
+      cooldown-seconds: 3600
+      reward-xp: 80
+    monster_invasion:
+      enabled: true
+      chance-per-check: 0.006
+      duration-seconds: 180
+      cooldown-seconds: 3000
+      reward-xp: 75
+    dangerous_weather:
+      enabled: true
+      chance-per-check: 0.01
+      duration-seconds: 180
+      cooldown-seconds: 2400
+      temperature-offset: -18.0
+      reward-xp: 50
+    night_hunter:
+      enabled: true
+      night-only: true
+      chance-per-check: 0.01
+      duration-seconds: 150
+      cooldown-seconds: 1800
+      reward-xp: 60
+    elite_spawn:
+      enabled: true
+      chance-per-check: 0.012
+      duration-seconds: 120
+      cooldown-seconds: 1500
+      reward-xp: 40
+    dungeon_discovery:
+      enabled: true
+      chance-per-check: 0.005
+      duration-seconds: 60
+      cooldown-seconds: 2700
+      reward-xp: 50
