@@ -140,7 +140,7 @@ public final class ProgressionModule extends AbstractModule implements Progressi
             return;
         }
         double xp = entity instanceof Monster ? 18.0 : 5.0;
-        addXp(killer, SkillType.COMBAT, xp);
+        addXp(killer, SkillType.ATTACK, xp);
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)

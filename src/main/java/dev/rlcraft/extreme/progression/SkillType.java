@@ -2,12 +2,15 @@ package dev.rlcraft.extreme.progression;
 
 import java.util.Locale;
 
-/** The five RPG skills tracked by RLCraft. */
+/** The 8 RPG skills matching RLCraft 2.9.3 Reskillable. */
 public enum SkillType {
-    COMBAT("Chiến đấu", "⚔", "<red>"),
+    ATTACK("Chiến đấu", "⚔", "<red>"),
+    DEFENSE("Phòng thủ", "🛡", "<gold>"),
     MINING("Khai khoáng", "⛏", "<aqua>"),
     GATHERING("Thu thập", "🌿", "<green>"),
-    DEFENSE("Phòng thủ", "🛡", "<gold>"),
+    FARMING("Nông nghiệp", "🌾", "<yellow>"),
+    BUILDING("Xây dựng", "🧱", "<gray>"),
+    AGILITY("Nhanh nhẹn", "🏹", "<white>"),
     MAGIC("Ma pháp", "✦", "<light_purple>");
 
     private final String displayName;
@@ -36,8 +39,12 @@ public enum SkillType {
         if (raw == null || raw.isBlank()) {
             return null;
         }
+        String key = raw.trim().toUpperCase(Locale.ROOT);
+        if ("COMBAT".equals(key)) {
+            return ATTACK; // Backwards-compatibility for legacy admin configs
+        }
         try {
-            return valueOf(raw.trim().toUpperCase(Locale.ROOT));
+            return valueOf(key);
         } catch (IllegalArgumentException e) {
             return null;
         }

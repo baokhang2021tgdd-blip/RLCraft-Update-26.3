@@ -105,13 +105,13 @@ public final class ItemsModule extends AbstractModule implements Listener {
                     Object ingObj = rec.get("ingredients");
                     if (ingObj instanceof List<?> list) {
                         for (Object o : list) {
-                            Material mat = Material.matchMaterial(String.valueOf(o).toUpperCase(Locale.ROOT));
-                            if (mat != null) {
-                                recipe.addIngredient(mat);
+                            org.bukkit.inventory.RecipeChoice choice = resolveIngredientChoice(String.valueOf(o));
+                            if (choice != null) {
+                                recipe.addIngredient(choice);
                             }
                         }
                     }
-                    if (!recipe.getIngredientList().isEmpty()) {
+                    if (!recipe.getChoiceList().isEmpty()) {
                         Bukkit.addRecipe(recipe);
                         recipeKeys.add(key);
                     }
@@ -130,9 +130,9 @@ public final class ItemsModule extends AbstractModule implements Listener {
                         }
                         String ch = e.getKey().substring("keys.".length());
                         if (ch.length() != 1) continue;
-                        Material mat = Material.matchMaterial(String.valueOf(e.getValue()).toUpperCase(Locale.ROOT));
-                        if (mat != null) {
-                            recipe.setIngredient(ch.charAt(0), mat);
+                        org.bukkit.inventory.RecipeChoice choice = resolveIngredientChoice(String.valueOf(e.getValue()));
+                        if (choice != null) {
+                            recipe.setIngredient(ch.charAt(0), choice);
                             ok = true;
                         }
                     }
@@ -146,6 +146,20 @@ public final class ItemsModule extends AbstractModule implements Listener {
             }
         }
         plugin.getLogger().info("Đã đăng ký " + recipeKeys.size() + " công thức chế tạo tuỳ chỉnh.");
+    }
+
+    /** Resolves either a custom item id (ExactChoice) or a vanilla Material (MaterialChoice). */
+    private org.bukkit.inventory.RecipeChoice resolveIngredientChoice(String token) {
+        if (token == null || token.isBlank()) {
+            return null;
+        }
+        String trimmed = token.trim();
+        ItemStack custom = plugin.items().create(trimmed.toLowerCase(Locale.ROOT), 1);
+        if (custom != null) {
+            return new org.bukkit.inventory.RecipeChoice.ExactChoice(List.of(custom));
+        }
+        Material mat = Material.matchMaterial(trimmed.toUpperCase(Locale.ROOT));
+        return mat != null ? new org.bukkit.inventory.RecipeChoice.MaterialChoice(mat) : null;
     }
 
     @EventHandler(priority = EventPriority.NORMAL)
@@ -254,13 +268,27 @@ public final class ItemsModule extends AbstractModule implements Listener {
             }
             case "SLEEPING_BAG" -> {
                 consumed = false; // Reusable sleeping bag
-                if (player.getWorld().getTime() < 12541L || player.getWorld().getTime() > 23458L) {
+                long time = player.getWorld().getTime();
+                if (time < 12541L || time > 23458L) {
                     player.sendMessage(plugin.messages().parse("<gray>Túi ngủ chỉ dùng được vào ban đêm."));
                     return;
                 }
-                player.getWorld().setTime(1000L);
-                player.getWorld().setStorm(false);
-                player.getWorld().setThundering(false);
+                boolean monsterNearby = player.getNearbyEntities(8.0, 5.0, 8.0).stream()
+                        .anyMatch(e -> e instanceof org.bukkit.entity.Monster);
+                if (monsterNearby) {
+                    player.sendMessage(plugin.messages().parse("<red>Không thể nghỉ ngơi khi đang có quái vật ở gần!"));
+                    return;
+                }
+                if (onCooldown(player, def)) {
+                    return;
+                }
+                // Multiplayer safety: do not skip night unilaterally while other survival players are awake.
+                long awakeOthers = player.getWorld().getPlayers().stream()
+                        .filter(other -> !other.getUniqueId().equals(player.getUniqueId()))
+                        .filter(other -> other.getGameMode() == org.bukkit.GameMode.SURVIVAL
+                                || other.getGameMode() == org.bukkit.GameMode.ADVENTURE)
+                        .filter(other -> !other.isSleeping())
+                        .count();
                 plugin.services().get(SleepService.class).ifPresent(s -> s.reduceFatigue(player, 100.0));
                 plugin.services().get(dev.rlcraft.extreme.survival.firstaid.FirstAidService.class)
                         .ifPresent(fa -> {
@@ -268,7 +296,16 @@ public final class ItemsModule extends AbstractModule implements Listener {
                                 fa.healPart(player, part, 1.0);
                             }
                         });
-                player.sendMessage(plugin.messages().parse("<green>☾ Bạn đã ngủ ngon trong túi ngủ (không đổi điểm hồi sinh)."));
+                if (awakeOthers > 0) {
+                    player.sendMessage(plugin.messages().parse(
+                            "<yellow>☾ Bạn đã nghỉ ngơi trong túi ngủ (hồi mệt mỏi & máu nhẹ). Còn <white>"
+                                    + awakeOthers + "</white> người chơi khác chưa ngủ nên chưa qua đêm."));
+                } else {
+                    player.getWorld().setTime(1000L);
+                    player.getWorld().setStorm(false);
+                    player.getWorld().setThundering(false);
+                    player.sendMessage(plugin.messages().parse("<green>☾ Bạn đã ngủ ngon trong túi ngủ (không đổi điểm hồi sinh)."));
+                }
                 setCooldown(player, def);
                 return;
             }

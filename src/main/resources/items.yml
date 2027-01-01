@@ -161,7 +161,7 @@ items:
       attack-damage: 6
       attack-speed: -2.2
     requirements:
-      combat: 3
+      attack: 3
     ability:
       id: SPEAR_THRUST
       power: 1.0
@@ -180,7 +180,7 @@ items:
       attack-damage: 5
       attack-speed: -1.4
     requirements:
-      combat: 5
+      attack: 5
     ability:
       id: DASH
       power: 1.0
@@ -201,7 +201,7 @@ items:
       attack-damage: 11
       attack-speed: -2.8
     requirements:
-      combat: 10
+      attack: 10
     ability:
       id: CLEAVE
       power: 1.25
@@ -271,7 +271,7 @@ items:
       attack-damage: 14
       attack-speed: -2.1
     requirements:
-      combat: 15
+      attack: 15
     ability:
       id: LIFESTEAL
       power: 1.5
@@ -313,8 +313,8 @@ items:
       type: shaped
       shape: ["FS", " T"]
       keys:
-        F: FLINT
-        S: STRING
+        F: flint_shard
+        S: plant_fiber
         T: STICK
 
   flint_knife:
@@ -332,7 +332,7 @@ items:
       type: shaped
       shape: ["F", "S"]
       keys:
-        F: FLINT
+        F: flint_shard
         S: STICK
 
   unlit_torch:

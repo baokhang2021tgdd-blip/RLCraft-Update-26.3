@@ -246,6 +246,12 @@ public final class FirstAidModule extends AbstractModule implements FirstAidServ
             } finally {
                 forcingDeath.remove(id);
             }
+        } else {
+            later(1L, () -> {
+                if (player.isOnline() && !player.isDead()) {
+                    syncVanillaHealth(player, p);
+                }
+            });
         }
     }
 

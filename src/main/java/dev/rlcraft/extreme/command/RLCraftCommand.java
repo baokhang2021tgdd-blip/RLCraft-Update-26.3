@@ -435,7 +435,7 @@ public final class RLCraftCommand implements CommandExecutor, TabCompleter {
                 dev.rlcraft.extreme.survival.temperature.Season.ofWorld(world, days);
         int day = dev.rlcraft.extreme.survival.temperature.Season.dayInSeason(world, days);
         sender.sendMessage(plugin.messages().parse("<gray>Mùa hiện tại: " + s.colorTag() + "<bold>"
-                + s.displayName() + "</bold></color> <dark_gray>|</dark_gray> Ngày <white>"
+                + s.displayName() + "</bold><reset> <dark_gray>|</dark_gray> <gray>Ngày <white>"
                 + day + "/" + days + "</white> <dark_gray>|</dark_gray> Ảnh hưởng nhiệt: <white>"
                 + (s.defaultTempOffset() >= 0 ? "+" : "") + s.defaultTempOffset() + "°</white>"));
         return true;
@@ -466,7 +466,7 @@ public final class RLCraftCommand implements CommandExecutor, TabCompleter {
         }
         dev.rlcraft.extreme.survival.temperature.ArmorLiner.apply(hand, liner);
         sender.sendMessage(plugin.messages().parse("<green>Đã gắn " + liner.colorTag() + liner.displayName()
-                + "</color> <green>vào mảnh giáp đang cầm."));
+                + "<reset> <green>vào mảnh giáp đang cầm."));
         return true;
     }
 

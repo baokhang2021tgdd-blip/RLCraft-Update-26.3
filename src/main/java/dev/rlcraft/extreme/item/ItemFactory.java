@@ -122,10 +122,13 @@ public final class ItemFactory {
 
     public static String skillLabel(String id) {
         return switch (id.toUpperCase(java.util.Locale.ROOT)) {
-            case "COMBAT" -> "Chiến đấu";
+            case "ATTACK", "COMBAT" -> "Chiến đấu";
+            case "DEFENSE" -> "Phòng thủ";
             case "MINING" -> "Khai khoáng";
             case "GATHERING" -> "Thu thập";
-            case "DEFENSE" -> "Phòng thủ";
+            case "FARMING" -> "Nông nghiệp";
+            case "BUILDING" -> "Xây dựng";
+            case "AGILITY" -> "Nhanh nhẹn";
             case "MAGIC" -> "Ma pháp";
             default -> id;
         };

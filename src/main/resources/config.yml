@@ -71,6 +71,10 @@ temperature:
   rain-offset: -5.0
   snow-storm-offset: -10.0
   altitude-per-10-blocks: -1.2
+  # [UNVERIFIED] Số ngày mỗi mùa sẽ được đối chiếu lại khi có config Serene Seasons gốc v2.9.3
+  season:
+    enabled: true
+    days-per-season: 24
   thresholds:
     cold-warn: 30.0
     cold-severe: 15.0
@@ -85,6 +89,8 @@ thirst:
     sprint-bonus: 0.25
     heat-bonus: 0.30
   raw-water:
+    # [UNVERIFIED] Xác suất hiện tại là mặc định tạm chờ config SimpleDifficulty gốc v2.9.3
+    parasites-chance: 0.35
     infection-chance: 0.20
     poison-chance: 0.12
 
@@ -102,6 +108,9 @@ conditions:
     chance-on-raw-food: 0.30
     duration-seconds: 25
     damage: 0.5
+  parasites:
+    # [UNVERIFIED] Sát thương mặc định tạm chờ config SimpleDifficulty gốc v2.9.3
+    damage: 0.5
 
 sleep:
   interval-seconds: 15
@@ -117,15 +126,15 @@ progression:
     exponent: 1.35
     max-level: 50
   vanilla-requirements:
-    IRON_SWORD: { combat: 2 }
+    IRON_SWORD: { attack: 2 }
     IRON_PICKAXE: { mining: 2 }
-    DIAMOND_SWORD: { combat: 8 }
+    DIAMOND_SWORD: { attack: 8 }
     DIAMOND_PICKAXE: { mining: 8 }
     DIAMOND_HELMET: { defense: 8 }
     DIAMOND_CHESTPLATE: { defense: 8 }
     DIAMOND_LEGGINGS: { defense: 8 }
     DIAMOND_BOOTS: { defense: 8 }
-    NETHERITE_SWORD: { combat: 15 }
+    NETHERITE_SWORD: { attack: 15 }
     NETHERITE_PICKAXE: { mining: 15 }
     NETHERITE_HELMET: { defense: 15 }
     NETHERITE_CHESTPLATE: { defense: 15 }

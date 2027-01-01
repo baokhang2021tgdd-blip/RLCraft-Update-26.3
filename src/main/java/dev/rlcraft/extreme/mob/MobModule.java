@@ -443,7 +443,7 @@ public final class MobModule extends AbstractModule implements MobService, Comma
         }
         plugin.services().get(ProgressionService.class).ifPresent(prog -> {
             if (event.getEntity().getKiller() != null) {
-                prog.addXp(event.getEntity().getKiller(), SkillType.COMBAT, am.def.xpReward());
+                prog.addXp(event.getEntity().getKiller(), SkillType.ATTACK, am.def.xpReward());
             }
         });
     }

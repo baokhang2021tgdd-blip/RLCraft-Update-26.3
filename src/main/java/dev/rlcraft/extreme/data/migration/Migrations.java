@@ -131,8 +131,12 @@ public final class Migrations {
                         if (raw == null || raw.isBlank()) continue;
                         java.util.Map<String, Double> skills = dev.rlcraft.extreme.data.ProfileSnapshot.decodeSkills(raw);
                         Double combatXp = skills.remove("COMBAT");
-                        if (combatXp != null && combatXp > 0) {
-                            skills.merge("ATTACK", combatXp, Double::sum);
+                        if (combatXp != null) {
+                            if (combatXp > 0.0) {
+                                skills.merge("ATTACK", combatXp, Double::sum);
+                            } else {
+                                skills.putIfAbsent("ATTACK", 0.0);
+                            }
                             upd.setString(1, dev.rlcraft.extreme.data.ProfileSnapshot.encodeSkills(skills));
                             upd.setString(2, uuid);
                             upd.addBatch();

@@ -278,7 +278,7 @@ public final class EventModule extends AbstractModule implements EventService, C
                 double xp = eventConfig(ev.id).getDouble("reward-xp", 40.0);
                 plugin.services().get(ProgressionService.class).ifPresent(prog -> {
                     for (Player p : world.getPlayers()) {
-                        prog.addXp(p, SkillType.COMBAT, xp);
+                        prog.addXp(p, SkillType.ATTACK, xp);
                     }
                 });
                 plugin.messages().broadcast("event.ended", MessageService.ph("event", ev.displayName));
