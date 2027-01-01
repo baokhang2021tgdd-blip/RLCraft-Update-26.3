@@ -9,3 +9,6 @@ run/
 *.db-shm
 *.db-wal
 *.db.bak-*
+
+# Third-party original modpack archive (tracked by SHA-256 & provenance docs)
+documentation/original-specs/source-archive/*.zip
