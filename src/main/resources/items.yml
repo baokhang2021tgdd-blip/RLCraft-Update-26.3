@@ -3,6 +3,7 @@ items:
   purified_water:
     category: CONSUMABLE
     material: POTION
+    custom-model-data: 100001
     rarity: COMMON
     name: "<aqua>Nước Đã Lọc</aqua>"
     lore:
@@ -13,6 +14,7 @@ items:
   canteen:
     category: TOOL
     material: HONEY_BOTTLE
+    custom-model-data: 100002
     rarity: UNCOMMON
     name: "<aqua>Bi-Đông Nước</aqua>"
     max-stack-size: 1
@@ -33,6 +35,7 @@ items:
   bandage:
     category: HEALING
     material: PAPER
+    custom-model-data: 100003
     rarity: COMMON
     name: "<green>Băng Gạc Y Tế</green>"
     cooldown-seconds: 4
@@ -49,6 +52,7 @@ items:
   antibiotic:
     category: HEALING
     material: GLOWSTONE_DUST
+    custom-model-data: 100004
     rarity: UNCOMMON
     name: "<yellow>Thuốc Kháng Sinh</yellow>"
     cooldown-seconds: 5
@@ -65,6 +69,7 @@ items:
   antidote:
     category: HEALING
     material: EMERALD
+    custom-model-data: 100005
     rarity: UNCOMMON
     name: "<green>Thuốc Giải Độc</green>"
     cooldown-seconds: 5
@@ -81,6 +86,7 @@ items:
   energy_tonic:
     category: HEALING
     material: SUGAR
+    custom-model-data: 100006
     rarity: RARE
     name: "<gold>Thuốc Hồi Lực</gold>"
     cooldown-seconds: 10
@@ -95,6 +101,7 @@ items:
   warm_tea:
     category: CONSUMABLE
     material: MUSHROOM_STEW
+    custom-model-data: 100007
     rarity: COMMON
     name: "<gold>Trà Gừng Giữ Ấm</gold>"
     cooldown-seconds: 6
@@ -108,6 +115,7 @@ items:
   cooling_salve:
     category: CONSUMABLE
     material: SNOWBALL
+    custom-model-data: 100008
     rarity: COMMON
     name: "<aqua>Cao Làm Mát</aqua>"
     cooldown-seconds: 6
@@ -121,6 +129,7 @@ items:
   wool_coat:
     category: ARMOR
     material: LEATHER_CHESTPLATE
+    custom-model-data: 100009
     rarity: UNCOMMON
     name: "<gold>Áo Khoác Len Giữ Nhiệt</gold>"
     attributes:
@@ -132,6 +141,7 @@ items:
   linen_tunic:
     category: ARMOR
     material: LEATHER_CHESTPLATE
+    custom-model-data: 100010
     rarity: UNCOMMON
     name: "<aqua>Áo Vải Lanh Thoáng Mát</aqua>"
     attributes:
@@ -143,6 +153,7 @@ items:
   iron_spear:
     category: SPEAR
     material: IRON_SWORD
+    custom-model-data: 100011
     rarity: UNCOMMON
     name: "<white>Giáo Sắt Xuyên Giáp</white>"
     unbreakable: true
@@ -161,6 +172,7 @@ items:
   shadow_dagger:
     category: DAGGER
     material: IRON_SWORD
+    custom-model-data: 100012
     rarity: RARE
     name: "<dark_purple>Dao Găm Bóng Đêm</dark_purple>"
     glint: true
@@ -180,6 +192,7 @@ items:
   blood_greatsword:
     category: GREATSWORD
     material: DIAMOND_SWORD
+    custom-model-data: 100013
     rarity: EPIC
     name: "<red><bold>Đại Kiếm Huyết Nộ</bold></red>"
     glint: true
@@ -199,6 +212,7 @@ items:
   ember_staff:
     category: STAFF
     material: BLAZE_ROD
+    custom-model-data: 100014
     rarity: RARE
     name: "<gold>Trượng Hỏa Diệm</gold>"
     glint: true
@@ -215,6 +229,7 @@ items:
   frost_staff:
     category: STAFF
     material: BREEZE_ROD
+    custom-model-data: 100015
     rarity: EPIC
     name: "<aqua>Trượng Băng Giá</aqua>"
     glint: true
@@ -230,6 +245,7 @@ items:
   miner_hammer:
     category: TOOL
     material: DIAMOND_PICKAXE
+    custom-model-data: 100016
     rarity: RARE
     name: "<aqua>Búa Thợ Mỏ Cổ</aqua>"
     unbreakable: true
@@ -246,6 +262,7 @@ items:
   abyss_blade:
     category: SWORD
     material: NETHERITE_SWORD
+    custom-model-data: 100017
     rarity: MYTHIC
     name: "<gradient:#ff4d4d:#ffae42><bold>Huyết Kiếm Vực Thẳm</bold></gradient>"
     glint: true

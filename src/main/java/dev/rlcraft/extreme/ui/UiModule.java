@@ -10,6 +10,8 @@ import dev.rlcraft.extreme.survival.condition.BodyCondition;
 import dev.rlcraft.extreme.survival.temperature.TemperatureService;
 import dev.rlcraft.extreme.survival.thirst.ThirstService;
 import io.papermc.paper.scoreboard.numbers.NumberFormat;
+import net.kyori.adventure.resource.ResourcePackInfo;
+import net.kyori.adventure.resource.ResourcePackRequest;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
@@ -17,14 +19,19 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.player.PlayerResourcePackStatusEvent;
 import org.bukkit.scoreboard.Criteria;
 import org.bukkit.scoreboard.DisplaySlot;
 import org.bukkit.scoreboard.Objective;
 import org.bukkit.scoreboard.Score;
 import org.bukkit.scoreboard.Scoreboard;
 
+import java.net.URI;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Locale;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -40,6 +47,9 @@ public final class UiModule extends AbstractModule implements CommandHooks.Profi
     private boolean actionBarEnabled = true;
     private boolean scoreboardEnabled = false;
     private boolean respectOtherBoards = true;
+    private boolean packIcons = false;
+    /** Resolved pack request, or null when resource pack delivery is disabled / misconfigured. */
+    private ResourcePackRequest packRequest;
     private String scoreboardTitle = "<gradient:#ff4d4d:#8b0000><bold>⚔ RLCRAFT ⚔</bold></gradient>";
 
     public UiModule(RLCraftPlugin plugin) {
@@ -75,6 +85,50 @@ public final class UiModule extends AbstractModule implements CommandHooks.Profi
         scoreboardEnabled = cfg.getBoolean("scoreboard.enabled", false);
         respectOtherBoards = cfg.getBoolean("scoreboard.respect-other-scoreboards", true);
         scoreboardTitle = cfg.getString("scoreboard.title", scoreboardTitle);
+        packIcons = cfg.getBoolean("actionbar.resource-pack-icons", false);
+        packRequest = buildPackRequest(cfg);
+    }
+
+    /** Builds the resource pack request from {@code ui.resource-pack}; invalid settings are logged, never thrown. */
+    private ResourcePackRequest buildPackRequest(org.bukkit.configuration.ConfigurationSection cfg) {
+        if (!cfg.getBoolean("resource-pack.enabled", false)) {
+            return null;
+        }
+        String url = cfg.getString("resource-pack.url", "").trim();
+        String sha1 = cfg.getString("resource-pack.sha1", "").trim().toLowerCase(Locale.ROOT);
+        if (url.isEmpty()) {
+            plugin.getLogger().warning("[ui] resource-pack.enabled=true nhưng resource-pack.url trống - bỏ qua gửi pack.");
+            return null;
+        }
+        if (!sha1.isEmpty() && !sha1.matches("[0-9a-f]{40}")) {
+            plugin.getLogger().warning("[ui] resource-pack.sha1 không hợp lệ (cần 40 ký tự hex) - gửi pack không kèm hash.");
+            sha1 = "";
+        }
+        try {
+            URI uri = URI.create(url);
+            String scheme = uri.getScheme();
+            if (scheme == null || !(scheme.equalsIgnoreCase("http") || scheme.equalsIgnoreCase("https"))) {
+                plugin.getLogger().warning("[ui] resource-pack.url phải là http(s) tải trực tiếp: " + url);
+                return null;
+            }
+            UUID id = UUID.nameUUIDFromBytes(("rlcraft-pack:" + url).getBytes(StandardCharsets.UTF_8));
+            ResourcePackInfo info = ResourcePackInfo.resourcePackInfo(id, uri, sha1);
+            return ResourcePackRequest.resourcePackRequest()
+                    .packs(info)
+                    .required(cfg.getBoolean("resource-pack.required", false))
+                    .replace(false)
+                    .prompt(plugin.messages().parse(cfg.getString("resource-pack.prompt",
+                            "<gray>Máy chủ dùng resource pack <red>RLCraft</red> cho vật phẩm & HUD.")))
+                    .build();
+        } catch (IllegalArgumentException ex) {
+            plugin.getLogger().warning("[ui] Cấu hình resource-pack không hợp lệ: " + ex.getMessage());
+            return null;
+        }
+    }
+
+    /** Wraps a HUD glyph in the pack font when enabled; the pack maps the same code points to icons. */
+    private String icon(String glyph) {
+        return packIcons ? "<font:rlcraft:hud><white>" + glyph + "</white></font>" : glyph;
     }
 
     private void tickActionBars() {
@@ -95,23 +149,23 @@ public final class UiModule extends AbstractModule implements CommandHooks.Profi
             }
             StringBuilder sb = new StringBuilder();
             if (tempSvc != null) {
-                sb.append(tempSvc.colorTag(p.temperature())).append("🌡 ").append(Numbers.integer(p.temperature())).append("°");
+                sb.append(tempSvc.colorTag(p.temperature())).append(icon("🌡")).append(' ').append(Numbers.integer(p.temperature())).append("°");
             }
             if (thirstSvc != null) {
                 if (!sb.isEmpty()) sb.append(" <dark_gray>|</dark_gray> ");
-                sb.append(thirstSvc.colorTag(p.thirst())).append("💧 ").append(Numbers.integer(p.thirst())).append("/20");
+                sb.append(thirstSvc.colorTag(p.thirst())).append(icon("💧")).append(' ').append(Numbers.integer(p.thirst())).append("/20");
             }
             if (plugin.modules().isEnabled("sleep")) {
                 if (!sb.isEmpty()) sb.append(" <dark_gray>|</dark_gray> ");
                 String fColor = p.fatigue() >= 85 ? "<red>" : p.fatigue() >= 65 ? "<gold>" : "<gray>";
-                sb.append(fColor).append("☾ ").append(Numbers.integer(p.fatigue())).append("%");
+                sb.append(fColor).append(icon("☾")).append(' ').append(Numbers.integer(p.fatigue())).append("%");
             }
             if (!p.conditions().isEmpty()) {
                 sb.append(" <dark_gray>|</dark_gray> ");
                 for (String key : p.conditions().keySet()) {
                     BodyCondition bc = BodyCondition.parse(key);
                     if (bc != null) {
-                        sb.append(bc.colorTag()).append(bc.icon()).append(' ');
+                        sb.append(bc.colorTag()).append(icon(bc.icon())).append(' ');
                     }
                 }
             }
@@ -201,6 +255,26 @@ public final class UiModule extends AbstractModule implements CommandHooks.Profi
         if (event.getRawSlot() == 22 && event.getWhoClicked() instanceof Player p) {
             p.closeInventory();
         }
+    }
+
+    @EventHandler
+    public void onJoin(PlayerJoinEvent event) {
+        ResourcePackRequest request = packRequest;
+        if (request == null) {
+            return;
+        }
+        Player player = event.getPlayer();
+        // Small delay so the client has finished the login/configuration phase.
+        later(40L, () -> {
+            if (player.isOnline()) {
+                player.sendResourcePacks(request);
+            }
+        });
+    }
+
+    @EventHandler
+    public void onPackStatus(PlayerResourcePackStatusEvent event) {
+        debug("resource-pack " + event.getPlayer().getName() + " -> " + event.getStatus());
     }
 
     @EventHandler

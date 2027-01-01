@@ -39,6 +39,15 @@ ui:
   actionbar:
     enabled: true
     interval-seconds: 1
+    # Bật khi người chơi dùng RLCraft Resource Pack để hiển thị icon pixel HUD (font rlcraft:hud)
+    resource-pack-icons: false
+  # Tự động gửi RLCraft Resource Pack khi người chơi vào server (tắt mặc định)
+  resource-pack:
+    enabled: false
+    url: ""
+    sha1: ""
+    required: false
+    prompt: "<gray>Máy chủ sử dụng resource pack <red>RLCraft</red> cho vật phẩm & HUD sinh tồn."
   scoreboard:
     # Tắt mặc định để tránh xung đột với plugin scoreboard khác
     enabled: false
@@ -166,3 +175,8 @@ events:
       duration-seconds: 60
       cooldown-seconds: 2700
       reward-xp: 50
+
+# Vật phẩm tuỳ chỉnh
+items:
+  # Tự động cập nhật custom_model_data của vật phẩm cũ trong túi đồ khi người chơi vào server
+  sync-model-data-on-join: true

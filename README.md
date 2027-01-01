@@ -75,3 +75,34 @@ File JAR xuất ra tại: `build/libs/RLCraft-1.0.0.jar`.
 - **Scoreboard:** tắt mặc định (`ui.scoreboard.enabled: false`). Khi bật sẽ dùng scoreboard riêng và tôn trọng plugin scoreboard khác (`respect-other-scoreboards: true`).
 - **Mob & Bảo vệ vùng:** lắng nghe `CreatureSpawnEvent` ở mức `HIGH` (`ignoreCancelled = true`), đồng thời phát sự kiện `CustomMobSpawnEvent`, `WorldEventStartEvent`, `DungeonPlaceEvent` (đều `Cancellable`).
 - **Quản lý thế giới:** hỗ trợ `worlds.mode: blacklist/whitelist` trong `config.yml`.
+
+## Resource Pack (Minecraft 26.3 — format `97.1`)
+
+Plugin đi kèm bộ `RLCraft-ResourcePack-1.0.0.zip` (nằm cùng cấp thư mục dự án):
+- **17 texture & model vật phẩm tuỳ chỉnh** khớp `custom-model-data: 100001–100017` trong `items.yml` (sử dụng cơ chế `minecraft:range_dispatch` của Minecraft 26.3, giữ nguyên tint/trim của vật phẩm vanilla).
+- **7 icon pixel HUD** (`font: rlcraft:hud`) cho ActionBar: nhiệt độ, khát nước, mệt mỏi/giấc ngủ, chảy máu, nhiễm trùng, kiệt sức, ngộ độc.
+- Vật phẩm cũ trong túi đồ người chơi sẽ tự động được đồng bộ `custom_model_data` khi vào server (`items.sync-model-data-on-join: true`).
+
+### Cài đặt trên máy người chơi
+Chép `RLCraft-ResourcePack-1.0.0.zip` vào thư mục `resourcepacks` của Minecraft và bật trong **Options → Resource Packs**.
+
+### Tự động gửi từ server
+Tải file `RLCraft-ResourcePack-1.0.0.zip` lên dịch vụ cho phép **direct download HTTPS** (ví dụ GitHub Release, Dropbox `?dl=1`, web host riêng), sau đó cấu hình trong `plugins/RLCraft/config.yml`:
+
+```yaml
+ui:
+  actionbar:
+    resource-pack-icons: true
+  resource-pack:
+    enabled: true
+    url: "https://.../RLCraft-ResourcePack-1.0.0.zip"
+    sha1: "ee6b157fd307c1c63d23fd877ce772d6c8362b6c"
+    required: false
+```
+
+Hoặc đặt trực tiếp trong `server.properties`:
+```properties
+resource-pack=https://.../RLCraft-ResourcePack-1.0.0.zip
+resource-pack-sha1=ee6b157fd307c1c63d23fd877ce772d6c8362b6c
+```
+Sau khi chỉnh `config.yml`, chạy `/rlcraft reload`.

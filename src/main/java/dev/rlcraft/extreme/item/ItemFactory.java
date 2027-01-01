@@ -162,4 +162,27 @@ public final class ItemFactory {
         Integer stored = stack.getItemMeta().getPersistentDataContainer().get(Keys.ITEM_USES, PersistentDataType.INTEGER);
         return stored != null ? stored : def.maxUses();
     }
+
+    /**
+     * Makes an already-issued item's custom_model_data match the current items.yml definition, so
+     * items given before a resource pack / model id was configured pick up the new model.
+     *
+     * @return true if the stack was modified
+     */
+    public static boolean syncModelData(ItemStack stack, CustomItem def) {
+        if (stack == null || def == null || !stack.hasItemMeta()) {
+            return false;
+        }
+        ItemMeta meta = stack.getItemMeta();
+        org.bukkit.inventory.meta.components.CustomModelDataComponent cmd = meta.getCustomModelDataComponent();
+        List<Float> current = cmd.getFloats();
+        List<Float> wanted = def.customModelData() > 0 ? List.of((float) def.customModelData()) : List.of();
+        if (current.equals(wanted)) {
+            return false;
+        }
+        cmd.setFloats(wanted);
+        meta.setCustomModelDataComponent(cmd);
+        stack.setItemMeta(meta);
+        return true;
+    }
 }

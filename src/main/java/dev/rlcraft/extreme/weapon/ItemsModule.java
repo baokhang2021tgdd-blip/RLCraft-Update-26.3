@@ -392,6 +392,26 @@ public final class ItemsModule extends AbstractModule implements Listener {
         cooldowns.remove(event.getPlayer().getUniqueId());
     }
 
+    /** Refreshes custom_model_data of custom items carried by the player (one pass per join, no task). */
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onJoinSyncModels(org.bukkit.event.player.PlayerJoinEvent event) {
+        if (!section().getBoolean("sync-model-data-on-join", true)) {
+            return;
+        }
+        ItemStack[] contents = event.getPlayer().getInventory().getContents();
+        boolean changed = false;
+        for (ItemStack stack : contents) {
+            if (stack == null || stack.isEmpty()) continue;
+            CustomItem def = plugin.items().resolve(stack).orElse(null);
+            if (def != null && ItemFactory.syncModelData(stack, def)) {
+                changed = true;
+            }
+        }
+        if (changed) {
+            event.getPlayer().getInventory().setContents(contents);
+        }
+    }
+
     @Override
     public List<String> debugInfo() {
         return List.of("items=" + plugin.items().size(), "recipes=" + recipeKeys.size());
