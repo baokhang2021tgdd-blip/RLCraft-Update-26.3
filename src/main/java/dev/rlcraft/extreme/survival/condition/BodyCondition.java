@@ -5,7 +5,8 @@ public enum BodyCondition {
     BLEEDING("Chảy máu", "🩸", "<red>"),
     INFECTION("Nhiễm trùng", "☣", "<dark_green>"),
     EXHAUSTION("Kiệt sức", "⚡", "<yellow>"),
-    POISONING("Ngộ độc", "☠", "<green>");
+    POISONING("Ngộ độc", "☠", "<green>"),
+    PARASITES("Ký sinh trùng", "☤", "<dark_purple>");
 
     private final String displayName;
     private final String icon;

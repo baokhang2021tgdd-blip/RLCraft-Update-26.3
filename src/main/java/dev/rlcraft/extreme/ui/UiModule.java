@@ -160,6 +160,16 @@ public final class UiModule extends AbstractModule implements CommandHooks.Profi
                 String fColor = p.fatigue() >= 85 ? "<red>" : p.fatigue() >= 65 ? "<gold>" : "<gray>";
                 sb.append(fColor).append(icon("☾")).append(' ').append(Numbers.integer(p.fatigue())).append("%");
             }
+            dev.rlcraft.extreme.survival.firstaid.FirstAidService faSvc =
+                    plugin.services().get(dev.rlcraft.extreme.survival.firstaid.FirstAidService.class).orElse(null);
+            if (faSvc != null) {
+                double ratio = faSvc.worstHealthRatio(player);
+                if (ratio < 0.99) {
+                    if (!sb.isEmpty()) sb.append(" <dark_gray>|</dark_gray> ");
+                    String c = ratio < 0.35 ? "<red>" : ratio < 0.70 ? "<gold>" : "<yellow>";
+                    sb.append(c).append("✚ ").append((int) Math.round(ratio * 100)).append("%");
+                }
+            }
             if (!p.conditions().isEmpty()) {
                 sb.append(" <dark_gray>|</dark_gray> ");
                 for (String key : p.conditions().keySet()) {

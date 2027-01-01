@@ -53,8 +53,11 @@ public final class PlayerProfile {
     // Body conditions keyed by enum id (uppercase string so core does not depend on survival package)
     private final Map<String, ConditionState> conditions = new java.util.LinkedHashMap<>();
 
-    // Progression XP keyed by skill id (COMBAT, MINING, GATHERING, DEFENSE, MAGIC)
+    // Progression XP keyed by skill id (ATTACK/COMBAT, MINING, GATHERING, DEFENSE, MAGIC, FARMING, BUILDING, AGILITY)
     private final Map<String, Double> skillXp = new java.util.LinkedHashMap<>();
+
+    // First Aid 8-region body health keyed by part id (HEAD, BODY, LEFT_ARM, RIGHT_ARM, LEFT_LEG, RIGHT_LEG, LEFT_FOOT, RIGHT_FOOT)
+    private final Map<String, Double> bodyParts = new java.util.LinkedHashMap<>();
 
     // Preferences
     private boolean scoreboardEnabled = true;
@@ -194,11 +197,22 @@ public final class PlayerProfile {
     }
 
     public double xp(String skillId) {
-        return skillXp.getOrDefault(skillId.toUpperCase(Locale.ROOT), 0.0);
+        String key = skillId.toUpperCase(Locale.ROOT);
+        Double val = skillXp.get(key);
+        if (val != null) {
+            return val;
+        }
+        if ("COMBAT".equals(key)) {
+            return skillXp.getOrDefault("ATTACK", 0.0);
+        }
+        if ("ATTACK".equals(key)) {
+            return skillXp.getOrDefault("COMBAT", 0.0);
+        }
+        return 0.0;
     }
 
     public void setXp(String skillId, double xp) {
-        skillXp.put(skillId.toUpperCase(Locale.ROOT), Math.max(0.0, xp));
+        skillXp.put(normalizeSkillKey(skillId), Math.max(0.0, xp));
         dirty = true;
     }
 
@@ -206,9 +220,32 @@ public final class PlayerProfile {
         if (amount <= 0) {
             return;
         }
-        String key = skillId.toUpperCase(Locale.ROOT);
+        String key = normalizeSkillKey(skillId);
         skillXp.put(key, skillXp.getOrDefault(key, 0.0) + amount);
         dirty = true;
+    }
+
+    private static String normalizeSkillKey(String skillId) {
+        String key = skillId.toUpperCase(Locale.ROOT);
+        return "COMBAT".equals(key) ? "ATTACK" : key;
+    }
+
+    public Map<String, Double> bodyParts() {
+        return bodyParts;
+    }
+
+    public double bodyPartHp(String partId, double defaultMax) {
+        return bodyParts.getOrDefault(partId.toUpperCase(Locale.ROOT), defaultMax);
+    }
+
+    public void setBodyPartHp(String partId, double hp, double maxHp) {
+        String key = partId.toUpperCase(Locale.ROOT);
+        double clamped = Numbers.clamp(hp, 0.0, maxHp);
+        Double prev = bodyParts.get(key);
+        if (prev == null || Math.abs(prev - clamped) > 0.01) {
+            bodyParts.put(key, clamped);
+            dirty = true;
+        }
     }
 
     public boolean scoreboardEnabled() {
@@ -261,6 +298,7 @@ public final class PlayerProfile {
                 tempBuffTicks,
                 Map.copyOf(condCopy),
                 Map.copyOf(skillXp),
+                Map.copyOf(bodyParts),
                 scoreboardEnabled,
                 actionBarEnabled,
                 System.currentTimeMillis()
@@ -279,6 +317,9 @@ public final class PlayerProfile {
             profile.conditions.put(e.getKey(), new ConditionState(e.getValue().level(), e.getValue().remainingSeconds()));
         }
         profile.skillXp.putAll(snap.skillXp());
+        if (snap.bodyParts() != null) {
+            profile.bodyParts.putAll(snap.bodyParts());
+        }
         profile.scoreboardEnabled = snap.scoreboardEnabled();
         profile.actionBarEnabled = snap.actionBarEnabled();
         profile.dirty = false;
@@ -293,6 +334,7 @@ public final class PlayerProfile {
         tempBuffAmount = 0.0;
         tempBuffTicks = 0;
         conditions.clear();
+        bodyParts.clear();
         dirty = true;
     }
 }

@@ -64,6 +64,7 @@ public final class YamlDataStore implements DataStore {
                 y.getInt("temp-buff-ticks", 0),
                 ProfileSnapshot.decodeConditions(y.getString("conditions", "")),
                 ProfileSnapshot.decodeSkills(y.getString("skill-xp", "")),
+                ProfileSnapshot.decodeBodyParts(y.getString("body-parts", "")),
                 y.getBoolean("scoreboard-enabled", true),
                 y.getBoolean("actionbar-enabled", true),
                 y.getLong("updated-at", 0L)
@@ -81,6 +82,7 @@ public final class YamlDataStore implements DataStore {
         y.set("temp-buff-ticks", s.tempBuffTicks());
         y.set("conditions", ProfileSnapshot.encodeConditions(s.conditions()));
         y.set("skill-xp", ProfileSnapshot.encodeSkills(s.skillXp()));
+        y.set("body-parts", ProfileSnapshot.encodeBodyParts(s.bodyParts()));
         y.set("scoreboard-enabled", s.scoreboardEnabled());
         y.set("actionbar-enabled", s.actionBarEnabled());
         y.set("updated-at", s.updatedAt());

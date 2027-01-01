@@ -67,16 +67,25 @@ class SqliteStorageTest {
     }
 
     @Test
-    void migratesV1ToV2WithBackup(@TempDir Path dir) throws Exception {
+    void migratesV1ToV3WithBackupAndPreservesSkillXp(@TempDir Path dir) throws Exception {
         Path db = dir.resolve("migrate.db");
+        UUID playerId = UUID.randomUUID();
         try (Connection c = DriverManager.getConnection("jdbc:sqlite:" + db)) {
             MigrationRunner onlyV1 = new MigrationRunner(List.of(Migrations.all().getFirst()), LOG);
             assertEquals(1, onlyV1.run(c, db));
+            try (Statement st = c.createStatement()) {
+                st.executeUpdate("INSERT INTO rlc_players (uuid, last_name, skill_xp) VALUES ('"
+                        + playerId + "', 'Legacy', 'COMBAT:150.0;MINING:40.0')");
+            }
         }
         try (SqliteDataStore store = new SqliteDataStore(db, LOG)) {
             store.open();
-            assertTrue(store.describe().contains("schema v2"));
+            assertTrue(store.describe().contains("schema v3"));
             assertTrue(Files.exists(dir.resolve("migrate.db.bak-v1")));
+            ProfileSnapshot loaded = store.loadProfile(playerId).orElseThrow();
+            assertEquals(150.0, loaded.skillXp().get("ATTACK"), 0.001);
+            assertNull(loaded.skillXp().get("COMBAT"));
+            assertEquals(40.0, loaded.skillXp().get("MINING"), 0.001);
         }
     }
 

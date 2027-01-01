@@ -252,6 +252,26 @@ public final class ItemsModule extends AbstractModule implements Listener {
                         .ifPresent(t -> t.applyTempBuff(player, -Math.abs(def.actionValue()), def.actionDurationSeconds()));
                 player.playSound(player.getLocation(), Sound.BLOCK_BREWING_STAND_BREW, 0.6f, 1.4f);
             }
+            case "SLEEPING_BAG" -> {
+                consumed = false; // Reusable sleeping bag
+                if (player.getWorld().getTime() < 12541L || player.getWorld().getTime() > 23458L) {
+                    player.sendMessage(plugin.messages().parse("<gray>Túi ngủ chỉ dùng được vào ban đêm."));
+                    return;
+                }
+                player.getWorld().setTime(1000L);
+                player.getWorld().setStorm(false);
+                player.getWorld().setThundering(false);
+                plugin.services().get(SleepService.class).ifPresent(s -> s.reduceFatigue(player, 100.0));
+                plugin.services().get(dev.rlcraft.extreme.survival.firstaid.FirstAidService.class)
+                        .ifPresent(fa -> {
+                            for (dev.rlcraft.extreme.survival.firstaid.BodyPart part : dev.rlcraft.extreme.survival.firstaid.BodyPart.values()) {
+                                fa.healPart(player, part, 1.0);
+                            }
+                        });
+                player.sendMessage(plugin.messages().parse("<green>☾ Bạn đã ngủ ngon trong túi ngủ (không đổi điểm hồi sinh)."));
+                setCooldown(player, def);
+                return;
+            }
             default -> consumed = false;
         }
         if (consumed) {

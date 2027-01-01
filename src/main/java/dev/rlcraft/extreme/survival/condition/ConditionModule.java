@@ -131,6 +131,16 @@ public final class ConditionModule extends AbstractModule implements ConditionSe
                             DamageSource.builder(DamageType.MAGIC).build());
                 }
             }
+            case PARASITES -> {
+                EffectUtil.applySafe(player, PotionEffectType.HUNGER, 100, Math.min(2, level));
+                plugin.services().get(dev.rlcraft.extreme.survival.thirst.ThirstService.class)
+                        .ifPresent(t -> t.drain(player, 0.45 * level));
+                double parasiteDamage = section().getDouble("parasites.damage", 0.5);
+                if (parasiteDamage > 0 && player.getHealth() > 1.0) {
+                    player.damage(Math.min(player.getHealth() - 0.5, parasiteDamage),
+                            DamageSource.builder(DamageType.STARVE).build());
+                }
+            }
         }
     }
 

@@ -49,6 +49,9 @@ public final class RLCraftCommand implements CommandExecutor, TabCompleter {
             case "spawn" -> handleSpawn(sender, args);
             case "event" -> handleEvent(sender, args);
             case "dungeon" -> handleDungeon(sender, args);
+            case "body" -> handleBody(sender);
+            case "season" -> handleSeason(sender);
+            case "liner" -> handleLiner(sender, args);
             default -> {
                 sendHelp(sender);
                 yield true;
@@ -398,7 +401,73 @@ public final class RLCraftCommand implements CommandExecutor, TabCompleter {
             CommandHooks.DungeonHook hook = plugin.services().get(CommandHooks.DungeonHook.class).orElse(null);
             if (hook != null) return filter(hook.complete(args), args[args.length - 1]);
         }
+        if (sub.equals("liner") && sender.hasPermission("rlcraft.admin") && args.length == 2) {
+            return filter(List.of("warm", "cool", "ozzy"), args[1]);
+        }
         return List.of();
+    }
+
+    private boolean handleBody(CommandSender sender) {
+        if (!(sender instanceof Player player)) {
+            sender.sendMessage(plugin.messages().parse("<red>Chỉ người chơi mới mở được giao diện cơ thể."));
+            return true;
+        }
+        if (deny(sender, "rlcraft.player")) {
+            return true;
+        }
+        dev.rlcraft.extreme.survival.firstaid.FirstAidService fa =
+                plugin.services().get(dev.rlcraft.extreme.survival.firstaid.FirstAidService.class).orElse(null);
+        if (fa == null) {
+            sender.sendMessage(plugin.messages().parse("<red>Module First Aid đang tắt."));
+            return true;
+        }
+        fa.openGui(player);
+        return true;
+    }
+
+    private boolean handleSeason(CommandSender sender) {
+        if (deny(sender, "rlcraft.player")) {
+            return true;
+        }
+        org.bukkit.World world = sender instanceof Player p ? p.getWorld() : Bukkit.getWorlds().getFirst();
+        int days = plugin.configs().bundle().main().getInt("temperature.season.days-per-season", 24);
+        dev.rlcraft.extreme.survival.temperature.Season s =
+                dev.rlcraft.extreme.survival.temperature.Season.ofWorld(world, days);
+        int day = dev.rlcraft.extreme.survival.temperature.Season.dayInSeason(world, days);
+        sender.sendMessage(plugin.messages().parse("<gray>Mùa hiện tại: " + s.colorTag() + "<bold>"
+                + s.displayName() + "</bold></color> <dark_gray>|</dark_gray> Ngày <white>"
+                + day + "/" + days + "</white> <dark_gray>|</dark_gray> Ảnh hưởng nhiệt: <white>"
+                + (s.defaultTempOffset() >= 0 ? "+" : "") + s.defaultTempOffset() + "°</white>"));
+        return true;
+    }
+
+    private boolean handleLiner(CommandSender sender, String[] args) {
+        if (!(sender instanceof Player player)) {
+            sender.sendMessage(plugin.messages().parse("<red>Chỉ người chơi mới dùng được lệnh này."));
+            return true;
+        }
+        if (deny(sender, "rlcraft.admin")) {
+            return true;
+        }
+        if (args.length < 2) {
+            sender.sendMessage(plugin.messages().parse("<yellow>Dùng: /rlc liner <warm|cool|ozzy> (khi cầm giáp trên tay)."));
+            return true;
+        }
+        dev.rlcraft.extreme.survival.temperature.ArmorLiner liner =
+                dev.rlcraft.extreme.survival.temperature.ArmorLiner.parse(args[1]);
+        if (liner == null) {
+            sender.sendMessage(plugin.messages().parse("<red>Loại lót không hợp lệ. Chọn: warm, cool, ozzy."));
+            return true;
+        }
+        org.bukkit.inventory.ItemStack hand = player.getInventory().getItemInMainHand();
+        if (hand.getType().isAir()) {
+            sender.sendMessage(plugin.messages().parse("<red>Hãy cầm một mảnh giáp trên tay chính."));
+            return true;
+        }
+        dev.rlcraft.extreme.survival.temperature.ArmorLiner.apply(hand, liner);
+        sender.sendMessage(plugin.messages().parse("<green>Đã gắn " + liner.colorTag() + liner.displayName()
+                + "</color> <green>vào mảnh giáp đang cầm."));
+        return true;
     }
 
     private static List<String> onlineNames() {

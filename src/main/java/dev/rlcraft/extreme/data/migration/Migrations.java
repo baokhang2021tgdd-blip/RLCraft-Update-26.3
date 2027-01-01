@@ -14,7 +14,8 @@ public final class Migrations {
     public static List<Migration> all() {
         return List.of(
                 new V1InitialSchema(),
-                new V2DungeonAndPreferences()
+                new V2DungeonAndPreferences(),
+                new V3FirstAidAndReskillablePrep()
         );
     }
 
@@ -84,6 +85,61 @@ public final class Migrations {
                         )
                         """);
                 st.executeUpdate("CREATE INDEX IF NOT EXISTS idx_rlc_dungeons_world ON rlc_dungeons(world)");
+            }
+        }
+    }
+
+    private static final class V3FirstAidAndReskillablePrep implements Migration {
+        @Override
+        public int version() {
+            return 3;
+        }
+
+        @Override
+        public String description() {
+            return "Thêm HP 8 vùng cơ thể (First Aid), bảng traits/perks, và migrate an toàn kỹ năng COMBAT -> ATTACK";
+        }
+
+        @Override
+        public void apply(Connection c) throws SQLException {
+            try (Statement st = c.createStatement()) {
+                st.executeUpdate("ALTER TABLE rlc_players ADD COLUMN body_parts TEXT NOT NULL DEFAULT ''");
+                st.executeUpdate("""
+                        CREATE TABLE IF NOT EXISTS rlc_player_traits (
+                            uuid TEXT NOT NULL,
+                            trait_id TEXT NOT NULL,
+                            enabled INTEGER NOT NULL DEFAULT 1,
+                            unlocked_at INTEGER NOT NULL DEFAULT 0,
+                            PRIMARY KEY (uuid, trait_id)
+                        )
+                        """);
+                st.executeUpdate("""
+                        CREATE TABLE IF NOT EXISTS rlc_player_perks (
+                            uuid TEXT NOT NULL,
+                            perk_id TEXT NOT NULL,
+                            level INTEGER NOT NULL DEFAULT 0,
+                            updated_at INTEGER NOT NULL DEFAULT 0,
+                            PRIMARY KEY (uuid, perk_id)
+                        )
+                        """);
+                // Lossless rename of legacy COMBAT skill key -> ATTACK inside serialized skill_xp.
+                try (java.sql.ResultSet rs = st.executeQuery("SELECT uuid, skill_xp FROM rlc_players WHERE skill_xp LIKE '%COMBAT:%'");
+                     java.sql.PreparedStatement upd = c.prepareStatement("UPDATE rlc_players SET skill_xp = ? WHERE uuid = ?")) {
+                    while (rs.next()) {
+                        String uuid = rs.getString("uuid");
+                        String raw = rs.getString("skill_xp");
+                        if (raw == null || raw.isBlank()) continue;
+                        java.util.Map<String, Double> skills = dev.rlcraft.extreme.data.ProfileSnapshot.decodeSkills(raw);
+                        Double combatXp = skills.remove("COMBAT");
+                        if (combatXp != null && combatXp > 0) {
+                            skills.merge("ATTACK", combatXp, Double::sum);
+                            upd.setString(1, dev.rlcraft.extreme.data.ProfileSnapshot.encodeSkills(skills));
+                            upd.setString(2, uuid);
+                            upd.addBatch();
+                        }
+                    }
+                    upd.executeBatch();
+                }
             }
         }
     }

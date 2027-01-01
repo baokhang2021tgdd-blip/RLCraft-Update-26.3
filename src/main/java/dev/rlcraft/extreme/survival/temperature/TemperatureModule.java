@@ -88,7 +88,13 @@ public final class TemperatureModule extends AbstractModule implements Temperatu
         }
         profile.tickTempBuff(seconds);
         double offset = worldOffsets.getOrDefault(player.getWorld().getUID(), 0.0);
-        TemperatureCalculator.Result res = calculator.calculate(player, section(), offset, profile.tempBuffAmount());
+        int daysPerSeason = section().getInt("season.days-per-season", 24);
+        double seasonOffset = section().getBoolean("season.enabled", true)
+                ? Season.ofWorld(player.getWorld(), daysPerSeason).defaultTempOffset()
+                : 0.0;
+        double linerOffset = ArmorLiner.totalOffset(player, profile.temperature());
+        TemperatureCalculator.Result res = calculator.calculate(
+                player, section(), offset + seasonOffset, profile.tempBuffAmount() + linerOffset);
         profile.setTargetTemperature(res.target());
         profile.setTemperatureSummary(res.summary());
 

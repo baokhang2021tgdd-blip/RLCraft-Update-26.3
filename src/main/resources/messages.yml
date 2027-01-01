@@ -53,3 +53,6 @@ item:
   used: "<prefix><green>Đã sử dụng <item><green>.</green>"
   on-cooldown: "<prefix><yellow>Vật phẩm đang hồi chiêu (<white><seconds>s</white>).</yellow>"
   canteen-empty: "<prefix><yellow>Bi-đông đã hết nước! Hãy nhấp phải vào nguồn nước để đổ đầy.</yellow>"
+
+earlygame:
+  need-axe: "<prefix><red>Bạn không thể đấm gỗ bằng tay không! Hãy chế tạo <white>Rìu Đá Lửa</white> trước.</red>"

@@ -18,10 +18,13 @@ storage:
 
 # Bật/tắt từng module độc lập (có thể đổi rồi /rlcraft reload)
 modules:
+  firstaid: true
   temperature: true
   thirst: true
   conditions: true
   sleep: true
+  no_tree_punching: true
+  realistic_torches: true
   progression: true
   mobs: true
   events: true
@@ -180,3 +183,28 @@ events:
 items:
   # Tự động cập nhật custom_model_data của vật phẩm cũ trong túi đồ khi người chơi vào server
   sync-model-data-on-join: true
+
+# First Aid - Sát thương 8 vùng cơ thể (chuẩn RLCraft 2.9.3)
+firstaid:
+  disable-natural-regen: true
+  damage-scale: 0.65
+  max-hp:
+    head: 4.0
+    body: 6.0
+    left_arm: 4.0
+    right_arm: 4.0
+    left_leg: 4.0
+    right_leg: 4.0
+    left_foot: 4.0
+    right_foot: 4.0
+
+# No Tree Punching - Đầu game khắc nghiệt
+no_tree_punching:
+  block-tree-punch: true
+  fiber-drop-chance: 0.45
+  knap-break-chance: 0.35
+
+# Realistic Torches - Đuốc cháy hết theo thời gian
+realistic_torches:
+  burn-seconds: 3600
+  max-tracked: 4000

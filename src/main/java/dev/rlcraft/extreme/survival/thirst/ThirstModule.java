@@ -226,12 +226,49 @@ public final class ThirstModule extends AbstractModule implements ThirstService,
         }
         plugin.messages().sendThrottled(player, "survival.raw-water-warning", 8_000L);
         ThreadLocalRandom rng = ThreadLocalRandom.current();
+        if (rng.nextDouble() < section().getDouble("raw-water.parasites-chance", 0.35)) {
+            conds.inflict(player, BodyCondition.PARASITES, 1, 75, "survival.cause-water");
+        }
         if (rng.nextDouble() < rawInfectionChance) {
             conds.inflict(player, BodyCondition.INFECTION, 1, 60, "survival.cause-water");
         }
         if (rng.nextDouble() < rawPoisonChance) {
             conds.inflict(player, BodyCondition.POISONING, 1, 20, "survival.cause-water");
         }
+    }
+
+    @EventHandler(priority = EventPriority.NORMAL, ignoreCancelled = true)
+    public void onCampfirePurify(PlayerInteractEvent event) {
+        if (event.getHand() != EquipmentSlot.HAND || event.getAction() != Action.RIGHT_CLICK_BLOCK) {
+            return;
+        }
+        Block block = event.getClickedBlock();
+        if (block == null || (block.getType() != Material.CAMPFIRE && block.getType() != Material.SOUL_CAMPFIRE)) {
+            return;
+        }
+        ItemStack held = event.getItem();
+        if (held == null || held.getType() != Material.POTION || !(held.getItemMeta() instanceof PotionMeta meta)) {
+            return;
+        }
+        if (meta.getBasePotionType() != PotionType.WATER || plugin.items().resolve(held).isPresent()) {
+            return;
+        }
+        if (block.getBlockData() instanceof org.bukkit.block.data.Lightable lightable && !lightable.isLit()) {
+            return;
+        }
+        ItemStack purified = plugin.items().create(PURIFIED_ITEM_ID, 1);
+        if (purified == null) {
+            return;
+        }
+        event.setCancelled(true);
+        Player player = event.getPlayer();
+        if (player.getGameMode() != GameMode.CREATIVE) {
+            held.setAmount(held.getAmount() - 1);
+        }
+        var leftover = player.getInventory().addItem(purified);
+        leftover.values().forEach(it -> player.getWorld().dropItemNaturally(player.getLocation(), it));
+        player.playSound(block.getLocation(), Sound.BLOCK_FIRE_EXTINGUISH, 0.5f, 1.4f);
+        player.sendMessage(plugin.messages().parse("<aqua>💧 Đã đun sôi và lọc sạch bình nước trên lửa trại."));
     }
 
     @EventHandler

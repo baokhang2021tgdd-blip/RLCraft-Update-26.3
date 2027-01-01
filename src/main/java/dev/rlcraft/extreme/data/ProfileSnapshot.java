@@ -15,10 +15,30 @@ public record ProfileSnapshot(
         int tempBuffTicks,
         Map<String, ConditionEntry> conditions,
         Map<String, Double> skillXp,
+        Map<String, Double> bodyParts,
         boolean scoreboardEnabled,
         boolean actionBarEnabled,
         long updatedAt
 ) {
+    /** Backwards-compatible constructor for tests/callers without explicit bodyParts. */
+    public ProfileSnapshot(
+            UUID uuid,
+            String lastName,
+            double temperature,
+            double thirst,
+            double fatigue,
+            double tempBuffAmount,
+            int tempBuffTicks,
+            Map<String, ConditionEntry> conditions,
+            Map<String, Double> skillXp,
+            boolean scoreboardEnabled,
+            boolean actionBarEnabled,
+            long updatedAt
+    ) {
+        this(uuid, lastName, temperature, thirst, fatigue, tempBuffAmount, tempBuffTicks,
+                conditions, skillXp, Map.of(), scoreboardEnabled, actionBarEnabled, updatedAt);
+    }
+
     public record ConditionEntry(int level, int remainingSeconds) {
     }
 
@@ -89,5 +109,13 @@ public record ProfileSnapshot(
             }
         }
         return map;
+    }
+
+    public static String encodeBodyParts(Map<String, Double> map) {
+        return encodeSkills(map);
+    }
+
+    public static Map<String, Double> decodeBodyParts(String raw) {
+        return decodeSkills(raw);
     }
 }

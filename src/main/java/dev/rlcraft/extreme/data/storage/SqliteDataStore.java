@@ -73,7 +73,7 @@ public final class SqliteDataStore implements DataStore {
         ensureOpen();
         String sql = """
                 SELECT last_name, temperature, thirst, fatigue, temp_buff_amount, temp_buff_ticks,
-                       conditions, skill_xp, scoreboard_enabled, actionbar_enabled, updated_at
+                       conditions, skill_xp, body_parts, scoreboard_enabled, actionbar_enabled, updated_at
                 FROM rlc_players WHERE uuid = ?
                 """;
         try (PreparedStatement ps = connection.prepareStatement(sql)) {
@@ -92,6 +92,7 @@ public final class SqliteDataStore implements DataStore {
                         rs.getInt("temp_buff_ticks"),
                         ProfileSnapshot.decodeConditions(rs.getString("conditions")),
                         ProfileSnapshot.decodeSkills(rs.getString("skill_xp")),
+                        ProfileSnapshot.decodeBodyParts(rs.getString("body_parts")),
                         rs.getInt("scoreboard_enabled") != 0,
                         rs.getInt("actionbar_enabled") != 0,
                         rs.getLong("updated_at")
@@ -138,8 +139,8 @@ public final class SqliteDataStore implements DataStore {
     private static final String UPSERT_PLAYER = """
             INSERT INTO rlc_players (
                 uuid, last_name, temperature, thirst, fatigue, temp_buff_amount, temp_buff_ticks,
-                conditions, skill_xp, scoreboard_enabled, actionbar_enabled, updated_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                conditions, skill_xp, body_parts, scoreboard_enabled, actionbar_enabled, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(uuid) DO UPDATE SET
                 last_name = excluded.last_name,
                 temperature = excluded.temperature,
@@ -149,6 +150,7 @@ public final class SqliteDataStore implements DataStore {
                 temp_buff_ticks = excluded.temp_buff_ticks,
                 conditions = excluded.conditions,
                 skill_xp = excluded.skill_xp,
+                body_parts = excluded.body_parts,
                 scoreboard_enabled = excluded.scoreboard_enabled,
                 actionbar_enabled = excluded.actionbar_enabled,
                 updated_at = excluded.updated_at
@@ -164,9 +166,10 @@ public final class SqliteDataStore implements DataStore {
         ps.setInt(7, s.tempBuffTicks());
         ps.setString(8, ProfileSnapshot.encodeConditions(s.conditions()));
         ps.setString(9, ProfileSnapshot.encodeSkills(s.skillXp()));
-        ps.setInt(10, s.scoreboardEnabled() ? 1 : 0);
-        ps.setInt(11, s.actionBarEnabled() ? 1 : 0);
-        ps.setLong(12, s.updatedAt());
+        ps.setString(10, ProfileSnapshot.encodeBodyParts(s.bodyParts()));
+        ps.setInt(11, s.scoreboardEnabled() ? 1 : 0);
+        ps.setInt(12, s.actionBarEnabled() ? 1 : 0);
+        ps.setLong(13, s.updatedAt());
     }
 
     @Override
