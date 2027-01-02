@@ -269,19 +269,9 @@ public final class ItemsModule extends AbstractModule implements Listener {
             case "SLEEPING_BAG" -> {
                 consumed = false; // Reusable sleeping bag
                 long time = player.getWorld().getTime();
-                if (time < 12541L || time > 23458L) {
-                    player.sendMessage(plugin.messages().parse("<gray>Túi ngủ chỉ dùng được vào ban đêm."));
-                    return;
-                }
                 boolean monsterNearby = player.getNearbyEntities(8.0, 5.0, 8.0).stream()
                         .anyMatch(e -> e instanceof org.bukkit.entity.Monster);
-                if (monsterNearby) {
-                    player.sendMessage(plugin.messages().parse("<red>Không thể nghỉ ngơi khi đang có quái vật ở gần!"));
-                    return;
-                }
-                if (onCooldown(player, def)) {
-                    return;
-                }
+                boolean cooldownActive = onCooldown(player, def);
                 // Multiplayer safety: do not skip night unilaterally while other survival players are awake.
                 long awakeOthers = player.getWorld().getPlayers().stream()
                         .filter(other -> !other.getUniqueId().equals(player.getUniqueId()))
@@ -289,21 +279,37 @@ public final class ItemsModule extends AbstractModule implements Listener {
                                 || other.getGameMode() == org.bukkit.GameMode.ADVENTURE)
                         .filter(other -> !other.isSleeping())
                         .count();
-                plugin.services().get(SleepService.class).ifPresent(s -> s.reduceFatigue(player, 100.0));
-                plugin.services().get(dev.rlcraft.extreme.survival.firstaid.FirstAidService.class)
-                        .ifPresent(fa -> fa.applySleepHeal(player));
-                if (awakeOthers > 0) {
-                    player.sendMessage(plugin.messages().parse(
-                            "<yellow>☾ Bạn đã nghỉ ngơi trong túi ngủ (hồi mệt mỏi & máu nhẹ). Còn <white>"
-                                    + awakeOthers + "</white> người chơi khác chưa ngủ nên chưa qua đêm."));
-                } else {
-                    player.getWorld().setTime(1000L);
-                    player.getWorld().setStorm(false);
-                    player.getWorld().setThundering(false);
-                    player.sendMessage(plugin.messages().parse("<green>☾ Bạn đã ngủ ngon trong túi ngủ (không đổi điểm hồi sinh)."));
+                SleepBagOutcome outcome = evaluateSleepingBagEligibility(time, monsterNearby, cooldownActive, awakeOthers);
+                switch (outcome) {
+                    case FAIL_DAYTIME -> {
+                        player.sendMessage(plugin.messages().parse("<gray>Túi ngủ chỉ dùng được vào ban đêm."));
+                        return;
+                    }
+                    case FAIL_MONSTERS -> {
+                        player.sendMessage(plugin.messages().parse("<red>Không thể nghỉ ngơi khi đang có quái vật ở gần!"));
+                        return;
+                    }
+                    case FAIL_COOLDOWN -> {
+                        return;
+                    }
+                    case FAIL_OTHERS_AWAKE -> {
+                        player.sendMessage(plugin.messages().parse(
+                                "<yellow>☾ Chưa thể ngủ: còn <white>" + awakeOthers
+                                        + "</white> người chơi khác chưa ngủ nên chưa thể qua đêm hoặc hồi phục."));
+                        return;
+                    }
+                    case SUCCESS_SKIP_NIGHT -> {
+                        plugin.services().get(SleepService.class).ifPresent(s -> s.reduceFatigue(player, 100.0));
+                        plugin.services().get(dev.rlcraft.extreme.survival.firstaid.FirstAidService.class)
+                                .ifPresent(fa -> fa.applySleepHeal(player));
+                        player.getWorld().setTime(1000L);
+                        player.getWorld().setStorm(false);
+                        player.getWorld().setThundering(false);
+                        player.sendMessage(plugin.messages().parse("<green>☾ Bạn đã ngủ ngon trong túi ngủ (không đổi điểm hồi sinh)."));
+                        setCooldown(player, def);
+                        return;
+                    }
                 }
-                setCooldown(player, def);
-                return;
             }
             default -> consumed = false;
         }
@@ -313,6 +319,35 @@ public final class ItemsModule extends AbstractModule implements Listener {
             plugin.messages().send(player, "item.used", MessageService.comp("item",
                     plugin.messages().parse(def.displayName())));
         }
+    }
+
+    public enum SleepBagOutcome {
+        SUCCESS_SKIP_NIGHT,
+        FAIL_DAYTIME,
+        FAIL_MONSTERS,
+        FAIL_COOLDOWN,
+        FAIL_OTHERS_AWAKE
+    }
+
+    /**
+     * Pure validation helper for A14-04: validates all sleeping bag eligibility conditions
+     * in strict order so no healing or fatigue reduction occurs on any failure outcome.
+     */
+    public static SleepBagOutcome evaluateSleepingBagEligibility(
+            long worldTime, boolean monsterNearby, boolean onCooldown, long awakeOthers) {
+        if (worldTime < 12541L || worldTime > 23458L) {
+            return SleepBagOutcome.FAIL_DAYTIME;
+        }
+        if (monsterNearby) {
+            return SleepBagOutcome.FAIL_MONSTERS;
+        }
+        if (onCooldown) {
+            return SleepBagOutcome.FAIL_COOLDOWN;
+        }
+        if (awakeOthers > 0) {
+            return SleepBagOutcome.FAIL_OTHERS_AWAKE;
+        }
+        return SleepBagOutcome.SUCCESS_SKIP_NIGHT;
     }
 
     private boolean executeAbility(Player player, CustomItem def) {

@@ -130,4 +130,33 @@ public final class BodyHealthMath {
         }
         return 0;
     }
+
+    /**
+     * A14-02 — firstaid.cfg {@code debuffs.head.blindnessconditions}:
+     * damageTaken >= 6.0 -> 50 ticks; >= 3.0 -> 30 ticks; else 0.
+     * Note: {@code head.nausea} is {@code false} in v2.9.3 and must NOT be applied.
+     */
+    public static int headBlindnessDurationTicks(double damageTaken) {
+        if (damageTaken >= 6.0) {
+            return 50;
+        }
+        if (damageTaken >= 3.0) {
+            return 30;
+        }
+        return 0;
+    }
+
+    /**
+     * A14-02 — firstaid.cfg {@code debuffs.body.nauseaconditions}:
+     * damageTaken >= 6.0 -> 100 ticks; >= 3.0 -> 50 ticks; else 0.
+     */
+    public static int bodyNauseaDurationTicks(double damageTaken) {
+        if (damageTaken >= 6.0) {
+            return 100;
+        }
+        if (damageTaken >= 3.0) {
+            return 50;
+        }
+        return 0;
+    }
 }

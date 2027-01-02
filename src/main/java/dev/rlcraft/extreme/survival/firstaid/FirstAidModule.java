@@ -48,6 +48,7 @@ public final class FirstAidModule extends AbstractModule implements FirstAidServ
     private final Map<BodyPart, Double> maxHp = new EnumMap<>(BodyPart.class);
     private final Set<UUID> recentResurrect = ConcurrentHashMap.newKeySet();
     private final Set<UUID> forcingDeath = ConcurrentHashMap.newKeySet();
+    private final Map<UUID, Set<PotionEffectType>> ownedEffects = new ConcurrentHashMap<>();
     private boolean disableNaturalRegen = true;
     private double damageScale = 0.65;
     private double sleepHealPercentage = 0.50; // firstaid.cfg: externalhealing.sleepHealPercentage=0.50
@@ -73,6 +74,7 @@ public final class FirstAidModule extends AbstractModule implements FirstAidServ
     protected void onDisable() {
         recentResurrect.clear();
         forcingDeath.clear();
+        ownedEffects.clear();
     }
 
     private void loadConfig() {
@@ -271,6 +273,18 @@ public final class FirstAidModule extends AbstractModule implements FirstAidServ
                 forcingDeath.remove(id);
             }
         } else {
+            // A14-02: firstaid.cfg damage-taken debuffs (head.nausea remains false).
+            if (target == BodyPart.HEAD) {
+                int blindTicks = BodyHealthMath.headBlindnessDurationTicks(dmg);
+                if (blindTicks > 0) {
+                    applyOwnedEffect(player, EffectUtil.resolve("BLINDNESS"), blindTicks, 0);
+                }
+            } else if (target == BodyPart.BODY) {
+                int nauseaTicks = BodyHealthMath.bodyNauseaDurationTicks(dmg);
+                if (nauseaTicks > 0) {
+                    applyOwnedEffect(player, EffectUtil.resolve("NAUSEA"), nauseaTicks, 0);
+                }
+            }
             later(1L, () -> {
                 if (player.isOnline() && !player.isDead()) {
                     syncVanillaHealth(player, p);
@@ -364,7 +378,6 @@ public final class FirstAidModule extends AbstractModule implements FirstAidServ
         PotionEffectType fatigue = EffectUtil.resolve("MINING_FATIGUE");
         PotionEffectType weakness = EffectUtil.resolve("WEAKNESS");
         PotionEffectType blindness = EffectUtil.resolve("BLINDNESS");
-        PotionEffectType nausea = EffectUtil.resolve("NAUSEA");
 
         for (Player player : Bukkit.getOnlinePlayers()) {
             if (!plugin.worlds().allowed(player.getWorld())
@@ -389,10 +402,8 @@ public final class FirstAidModule extends AbstractModule implements FirstAidServ
                             p.bodyPartHp(BodyPart.LEFT_FOOT.name(), getMaxHp(BodyPart.LEFT_FOOT)) / getMaxHp(BodyPart.LEFT_FOOT),
                             p.bodyPartHp(BodyPart.RIGHT_FOOT.name(), getMaxHp(BodyPart.RIGHT_FOOT)) / getMaxHp(BodyPart.RIGHT_FOOT)));
 
-            // C02: firstaid.cfg debuffs.head.nausea = false, blindness = true
-            if (headRatio <= 0.25 && blindness != null) {
-                player.addPotionEffect(new PotionEffect(blindness, 60, 0, true, false, false));
-            }
+            // C02/A14-03: head.nausea = false; head.blindness cleaned up safely when healed above threshold.
+            applyThresholdDebuff(player, blindness, headRatio <= 0.25 ? 1 : 0);
             // C04: firstaid.cfg debuffs.body.weaknessconditions (<=0.11 str 2, <=0.21 str 1)
             applyThresholdDebuff(player, weakness, BodyHealthMath.bodyWeaknessStrength(bodyRatio));
             // C04: firstaid.cfg debuffs.arms.miningfatigueconditions (<=0.01 str 2, <=0.21 str 1)
@@ -402,20 +413,40 @@ public final class FirstAidModule extends AbstractModule implements FirstAidServ
         }
     }
 
-    private static void applyThresholdDebuff(Player player, PotionEffectType type, int strength) {
+    private void applyOwnedEffect(Player player, PotionEffectType type, int durationTicks, int amplifier) {
+        if (EffectUtil.applySafe(player, type, durationTicks, amplifier)) {
+            ownedEffects.computeIfAbsent(player.getUniqueId(), k -> ConcurrentHashMap.newKeySet()).add(type);
+        }
+    }
+
+    private void applyThresholdDebuff(Player player, PotionEffectType type, int strength) {
         if (type == null) {
             return;
         }
+        Set<PotionEffectType> owned = ownedEffects.get(player.getUniqueId());
         if (strength <= 0) {
-            // Only clear short ambient First Aid debuffs (do not strip longer external potions).
             PotionEffect existing = player.getPotionEffect(type);
-            if (existing != null && existing.isAmbient() && existing.getDuration() <= 80) {
+            boolean isOwned = owned != null && owned.contains(type);
+            boolean shouldRemove = existing != null && EffectUtil.shouldRemoveOwned(
+                    isOwned, true, existing.getDuration(), existing.isAmbient(), 80);
+            if (shouldRemove) {
                 player.removePotionEffect(type);
+                owned.remove(type);
+            } else if (existing == null && owned != null) {
+                owned.remove(type);
             }
             return;
         }
         int amplifier = Math.max(0, strength - 1);
-        player.addPotionEffect(new PotionEffect(type, 60, amplifier, true, false, false));
+        applyOwnedEffect(player, type, 60, amplifier);
+    }
+
+    @EventHandler
+    public void onQuit(org.bukkit.event.player.PlayerQuitEvent event) {
+        UUID id = event.getPlayer().getUniqueId();
+        ownedEffects.remove(id);
+        recentResurrect.remove(id);
+        forcingDeath.remove(id);
     }
 
     @Override

@@ -18,6 +18,7 @@ import org.bukkit.potion.PotionEffectType;
 /** Sleep / fatigue survival module: staying awake increases fatigue; sleeping restores it. */
 public final class SleepModule extends AbstractModule implements SleepService, Listener {
 
+    private final java.util.Map<java.util.UUID, Long> lastSleepHealDay = new java.util.concurrent.ConcurrentHashMap<>();
     private double gainPerCycle = 0.5;
     private double warnThreshold = 65.0;
     private double severeThreshold = 85.0;
@@ -54,6 +55,11 @@ public final class SleepModule extends AbstractModule implements SleepService, L
         loadConfig();
     }
 
+    @Override
+    protected void onDisable() {
+        lastSleepHealDay.clear();
+    }
+
     private void loadConfig() {
         var cfg = section();
         gainPerCycle = cfg.getDouble("fatigue-per-cycle", 0.5);
@@ -84,19 +90,40 @@ public final class SleepModule extends AbstractModule implements SleepService, L
         }
     }
 
+    /** True only when the night actually passed into early morning (prevents interrupted-sleep heals). */
+    public static boolean isValidSleepCompletion(long worldTime) {
+        return worldTime < 2000L || worldTime > 22000L;
+    }
+
+    /** True only when the player has not already received sleep healing on {@code currentWorldDay}. */
+    public static boolean canGrantSleepHeal(Long lastHealedDay, long currentWorldDay) {
+        return lastHealedDay == null || lastHealedDay.longValue() != currentWorldDay;
+    }
+
     @EventHandler
     public void onBedLeave(PlayerBedLeaveEvent event) {
         Player player = event.getPlayer();
         if (!plugin.worlds().allowed(player.getWorld())) {
             return;
         }
-        // Only fully reset if the night actually passed (daytime)
-        long time = player.getWorld().getTime();
-        if (time < 2000L || time > 22000L) {
-            setFatigue(player, 0.0);
-            plugin.services().get(ConditionService.class).ifPresent(c -> c.cure(player, BodyCondition.EXHAUSTION));
-            plugin.messages().send(player, "survival.sleep-rested");
+        if (!isValidSleepCompletion(player.getWorld().getTime())) {
+            return;
         }
+        long currentDay = player.getWorld().getFullTime() / 24_000L;
+        if (!canGrantSleepHeal(lastSleepHealDay.get(player.getUniqueId()), currentDay)) {
+            return;
+        }
+        lastSleepHealDay.put(player.getUniqueId(), currentDay);
+        setFatigue(player, 0.0);
+        plugin.services().get(ConditionService.class).ifPresent(c -> c.cure(player, BodyCondition.EXHAUSTION));
+        plugin.services().get(dev.rlcraft.extreme.survival.firstaid.FirstAidService.class)
+                .ifPresent(fa -> fa.applySleepHeal(player));
+        plugin.messages().send(player, "survival.sleep-rested");
+    }
+
+    @EventHandler
+    public void onQuit(org.bukkit.event.player.PlayerQuitEvent event) {
+        lastSleepHealDay.remove(event.getPlayer().getUniqueId());
     }
 
     @EventHandler
@@ -105,6 +132,7 @@ public final class SleepModule extends AbstractModule implements SleepService, L
         if (p != null) {
             p.setFatigue(0.0);
         }
+        lastSleepHealDay.remove(event.getPlayer().getUniqueId());
     }
 
     @Override

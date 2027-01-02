@@ -117,14 +117,19 @@ public final class NoTreePunchingModule extends AbstractModule implements Listen
         }
         boolean alreadyHasStick = event.getItems().stream()
                 .anyMatch(item -> item.getItemStack().getType() == Material.STICK);
-        if (alreadyHasStick) {
-            return;
-        }
-        if (ThreadLocalRandom.current().nextDouble() < leavesStickChance) {
-            event.getBlock().getWorld().dropItemNaturally(
+        if (shouldAddLeafStick(alreadyHasStick, ThreadLocalRandom.current().nextDouble(), leavesStickChance)) {
+            org.bukkit.entity.Item stick = event.getBlock().getWorld().dropItemNaturally(
                     event.getBlock().getLocation().add(0.5, 0.5, 0.5),
                     new ItemStack(Material.STICK, 1));
+            event.getItems().add(stick);
         }
+    }
+
+    /**
+     * Pure helper for A14-09: adds a stick only when no stick is already in the drop list and roll passes.
+     */
+    public static boolean shouldAddLeafStick(boolean alreadyHasStick, double roll, double chance) {
+        return !alreadyHasStick && roll < chance;
     }
 
     @EventHandler(priority = EventPriority.NORMAL, ignoreCancelled = true)
@@ -157,6 +162,14 @@ public final class NoTreePunchingModule extends AbstractModule implements Listen
         }
     }
 
+    /**
+     * Pure helper for A14-05: identifies verified knife items strictly by custom item ID.
+     * Excludes unrelated DAGGER-category weapons such as {@code shadow_dagger}.
+     */
+    public static boolean isKnifeItemId(String customItemId) {
+        return "flint_knife".equals(customItemId);
+    }
+
     public boolean isKnife(ItemStack stack) {
         if (stack == null || stack.getType().isAir()) {
             return false;
@@ -165,7 +178,7 @@ public final class NoTreePunchingModule extends AbstractModule implements Listen
         if (def == null) {
             return false;
         }
-        return "flint_knife".equals(def.id()) || "DAGGER".equalsIgnoreCase(def.category());
+        return isKnifeItemId(def.id());
     }
 
     private boolean isValidWoodTool(ItemStack stack) {

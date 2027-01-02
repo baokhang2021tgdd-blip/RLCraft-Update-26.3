@@ -32,23 +32,49 @@ public final class EffectUtil {
     }
 
     /**
+     * Pure decision helper for {@link #applySafe}: returns true only if applying {@code newAmp}/{@code newDur}
+     * will not overwrite a stronger or meaningfully longer external effect.
+     */
+    public static boolean shouldApplySafe(boolean hasExisting, int existingAmp, int existingDur, int newDur, int newAmp) {
+        if (newDur <= 0 || newAmp < 0) {
+            return false;
+        }
+        if (!hasExisting) {
+            return true;
+        }
+        if (existingAmp > newAmp) {
+            return false;
+        }
+        return !(existingAmp == newAmp && existingDur > newDur + 10);
+    }
+
+    /**
+     * Pure decision helper for plugin-owned effect cleanup: removes an effect ONLY when owned by the
+     * caller and it is still a short ambient effect (never stripping stronger/longer external effects).
+     */
+    public static boolean shouldRemoveOwned(boolean isOwned, boolean hasExisting, int existingDur, boolean existingAmbient, int ownedMaxDur) {
+        return isOwned && hasExisting && existingAmbient && existingDur <= ownedMaxDur;
+    }
+
+    /**
      * Applies an effect only if the entity does not already have a stronger one, or the same amplifier
      * with a longer duration remaining.
+     *
+     * @return true if the effect was applied (caller may record ownership)
      */
-    public static void applySafe(LivingEntity entity, PotionEffectType type, int durationTicks, int amplifier) {
+    public static boolean applySafe(LivingEntity entity, PotionEffectType type, int durationTicks, int amplifier) {
         if (entity == null || type == null || durationTicks <= 0 || amplifier < 0) {
-            return;
+            return false;
         }
         PotionEffect existing = entity.getPotionEffect(type);
-        if (existing != null) {
-            if (existing.getAmplifier() > amplifier) {
-                return;
-            }
-            if (existing.getAmplifier() == amplifier && existing.getDuration() > durationTicks + 10) {
-                return;
-            }
+        boolean canApply = existing == null
+                ? shouldApplySafe(false, 0, 0, durationTicks, amplifier)
+                : shouldApplySafe(true, existing.getAmplifier(), existing.getDuration(), durationTicks, amplifier);
+        if (!canApply) {
+            return false;
         }
         entity.addPotionEffect(new PotionEffect(type, durationTicks, amplifier, true, false, true));
+        return true;
     }
 
     public static void applyVisible(LivingEntity entity, PotionEffectType type, int durationTicks, int amplifier) {
