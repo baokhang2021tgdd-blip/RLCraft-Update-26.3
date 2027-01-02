@@ -225,6 +225,24 @@ public final class PlayerProfile {
         dirty = true;
     }
 
+    public int skillPoints(String skillId) {
+        String key = "PTS_" + normalizeSkillKey(skillId);
+        return (int) Math.round(Math.max(0.0, skillXp.getOrDefault(key, 0.0)));
+    }
+
+    public void setSkillPoints(String skillId, int points) {
+        String key = "PTS_" + normalizeSkillKey(skillId);
+        skillXp.put(key, (double) Math.max(0, points));
+        dirty = true;
+    }
+
+    public void addSkillPoints(String skillId, int delta) {
+        if (delta <= 0) {
+            return;
+        }
+        setSkillPoints(skillId, skillPoints(skillId) + delta);
+    }
+
     private static String normalizeSkillKey(String skillId) {
         String key = skillId.toUpperCase(Locale.ROOT);
         return "COMBAT".equals(key) ? "ATTACK" : key;

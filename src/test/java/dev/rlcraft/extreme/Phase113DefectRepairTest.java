@@ -103,7 +103,7 @@ class Phase113DefectRepairTest {
         assertTrue(block.contains("amount: 2"), "bandage recipe must output 2");
         assertTrue(block.contains("shape: [\"SWS\"]"), "bandage recipe shape must be [\"SWS\"]");
         assertTrue(block.contains("S: STRING"));
-        assertTrue(block.contains("W: WHITE_WOOL"));
+        assertTrue(block.contains("W: WOOL"));
         assertFalse(block.contains("type: shapeless"));
     }
 }

@@ -163,7 +163,11 @@ public final class ItemsModule extends AbstractModule implements Listener {
         if (custom != null) {
             return new org.bukkit.inventory.RecipeChoice.ExactChoice(List.of(custom));
         }
-        Material mat = Material.matchMaterial(trimmed.toUpperCase(Locale.ROOT));
+        String upper = trimmed.toUpperCase(Locale.ROOT);
+        if ("WOOL".equals(upper) || "#WOOL".equals(upper) || "TAG:WOOL".equals(upper)) {
+            return new org.bukkit.inventory.RecipeChoice.MaterialChoice(org.bukkit.Tag.WOOL);
+        }
+        Material mat = Material.matchMaterial(upper);
         return mat != null ? new org.bukkit.inventory.RecipeChoice.MaterialChoice(mat) : null;
     }
 

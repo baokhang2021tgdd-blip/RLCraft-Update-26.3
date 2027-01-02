@@ -510,9 +510,11 @@ public final class RLCraftCommand implements CommandExecutor, TabCompleter {
             case SUCCESS -> {
                 int afterLv = prog.getLevel(player, skill);
                 int rank = prog.getSkillRank(player, skill);
+                int pts = prog.getSkillPoints(player, skill);
                 sender.sendMessage(plugin.messages().parse("<green>✔ Đã nâng <white>" + skill.displayName()
                         + "</white> từ cấp <white>" + beforeLv + "</white> → <gold>" + afterLv
-                        + "</gold> (tốn <aqua>" + cost + " cấp XP</aqua>, bậc <yellow>" + rank + "</yellow>)."));
+                        + "</gold> (tốn <aqua>" + cost + " cấp XP</aqua>, bậc <yellow>" + rank
+                        + "</yellow>, điểm kỹ năng <light_purple>" + pts + "</light_purple>)."));
             }
             case ALREADY_CAPPED -> sender.sendMessage(plugin.messages().parse(
                     "<yellow>Kỹ năng <white>" + skill.displayName() + "</white> đã đạt cấp tối đa (" + beforeLv + ")."));

@@ -51,7 +51,7 @@ items:
       shape: ["SWS"]
       keys:
         S: STRING
-        W: WHITE_WOOL
+        W: WOOL
 
   antibiotic:
     category: HEALING

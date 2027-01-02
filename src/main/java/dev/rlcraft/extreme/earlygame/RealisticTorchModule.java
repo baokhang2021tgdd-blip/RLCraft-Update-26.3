@@ -479,28 +479,88 @@ public final class RealisticTorchModule extends AbstractModule implements Listen
         }
     }
 
+    /** Pure helper for D14-03: allows only single-item craft-taking inventory actions. */
+    public static boolean isSafeCraftTakeAction(String actionName, boolean shiftClick) {
+        if (shiftClick || actionName == null) {
+            return false;
+        }
+        return switch (actionName) {
+            case "PICKUP_ALL", "PICKUP_HALF", "PICKUP_ONE", "PICKUP_SOME",
+                 "DROP_ONE_SLOT", "DROP_ALL_SLOT", "HOTBAR_SWAP", "HOTBAR_MOVE_AND_READD" -> true;
+            default -> false;
+        };
+    }
+
+    /** Pure helper for D14-03: verifies the cursor can accept the crafted result item. */
+    public static boolean isCursorCompatibleForCraft(boolean cursorEmpty, boolean cursorMatchesResult,
+                                                     int cursorAmount, int resultAmount, int maxStack) {
+        if (cursorEmpty) {
+            return true;
+        }
+        return cursorMatchesResult && cursorAmount + resultAmount <= maxStack;
+    }
+
+    /** Pure helper for D14-04: writes back to matrix only when the exact same top view is still open and slot is empty. */
+    public static boolean shouldWriteBackToMatrix(boolean sameOpenTopInventory, boolean slotEmpty) {
+        return sameOpenTopInventory && slotEmpty;
+    }
+
     /**
-     * D12-02: Implements {@code ItemMatchbox#getContainerItem} for {@code relight_torch_matchbox}:
-     * returns the matchbox with {@code uses - 1} instead of consuming all 64 uses.
-     * Prevents shift-click duplication by requiring single-craft execution on container recipes.
+     * D14-03: Blocks shift-click on {@code relight_torch_matchbox} at HIGH priority so the
+     * container-item return handler at MONITOR never mutates events or duplicates matchboxes.
      */
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onMatchboxShiftClickGuard(org.bukkit.event.inventory.CraftItemEvent event) {
+        if (!(event.getRecipe() instanceof org.bukkit.Keyed keyed)) {
+            return;
+        }
+        if (!"relight_torch_matchbox".equals(keyed.getKey().getKey())) {
+            return;
+        }
+        if (event.isShiftClick()) {
+            event.setCancelled(true);
+        }
+    }
+
+    /**
+     * D14-03 / D14-04: Transaction-safe {@code ItemMatchbox#getContainerItem} handler at MONITOR.
+     * Never modifies the event. Verifies:
+     * <ul>
+     *   <li>Craft was not cancelled by any plugin ({@code ignoreCancelled = true}).</li>
+     *   <li>Action is a safe single-craft take action and cursor can accept the result.</li>
+     *   <li>One tick later, verifies the {@code unlit_torch} was actually consumed before returning.</li>
+     *   <li>Writes back to matrix ONLY if the player is online and still has the exact same
+     *       {@link org.bukkit.inventory.CraftingInventory} instance open; otherwise adds to player
+     *       inventory or drops safely without touching any unrelated inventory.</li>
+     * </ul>
+     */
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onMatchboxCraft(org.bukkit.event.inventory.CraftItemEvent event) {
         org.bukkit.inventory.Recipe recipe = event.getRecipe();
         if (!(recipe instanceof org.bukkit.Keyed keyed)) {
             return;
         }
-        String key = keyed.getKey().getKey();
-        if (!"relight_torch_matchbox".equals(key)) {
+        if (!"relight_torch_matchbox".equals(keyed.getKey().getKey())) {
             return;
         }
-        if (event.isShiftClick()) {
-            event.setCancelled(true);
+        if (!isSafeCraftTakeAction(event.getAction().name(), event.isShiftClick())) {
+            return;
+        }
+        ItemStack cursor = event.getCursor();
+        ItemStack result = event.getCurrentItem();
+        boolean cursorEmpty = cursor == null || cursor.getType().isAir();
+        boolean cursorMatches = !cursorEmpty && result != null && cursor.isSimilar(result);
+        int resultAmt = result != null ? result.getAmount() : 1;
+        int maxStack = result != null ? result.getMaxStackSize() : 64;
+        if (!isCursorCompatibleForCraft(cursorEmpty, cursorMatches,
+                cursorEmpty ? 0 : cursor.getAmount(), resultAmt, maxStack)) {
             return;
         }
         org.bukkit.inventory.CraftingInventory inv = event.getInventory();
         ItemStack[] matrix = inv.getMatrix();
         int boxSlot = -1;
+        int torchSlot = -1;
+        int torchCountBefore = 0;
         ItemStack boxSnapshot = null;
         dev.rlcraft.extreme.item.CustomItem boxDef = null;
         for (int i = 0; i < matrix.length; i++) {
@@ -509,15 +569,19 @@ public final class RealisticTorchModule extends AbstractModule implements Listen
                 continue;
             }
             var def = plugin.items().resolve(item).orElse(null);
-            if (def != null && "matchbox".equals(def.id())) {
+            if (def == null) {
+                continue;
+            }
+            if ("matchbox".equals(def.id()) && boxSlot < 0) {
                 boxSlot = i;
                 boxSnapshot = item.clone();
                 boxDef = def;
-                break;
+            } else if ("unlit_torch".equals(def.id()) && torchSlot < 0) {
+                torchSlot = i;
+                torchCountBefore = item.getAmount();
             }
         }
-        if (boxSlot < 0 || boxSnapshot == null || boxDef == null) {
-            event.setCancelled(true);
+        if (boxSlot < 0 || torchSlot < 0 || boxSnapshot == null || boxDef == null) {
             return;
         }
         int remainingUses = computeRemainingMatchboxUses(
@@ -526,18 +590,38 @@ public final class RealisticTorchModule extends AbstractModule implements Listen
             return; // Final use consumed cleanly.
         }
         final int targetMatrixSlot = boxSlot;
+        final int targetTorchSlot = torchSlot;
+        final int expectedTorchBefore = torchCountBefore;
         final ItemStack returned = boxSnapshot;
         final dev.rlcraft.extreme.item.CustomItem defFinal = boxDef;
         dev.rlcraft.extreme.item.ItemFactory.setUses(plugin, returned, defFinal, remainingUses);
         org.bukkit.entity.HumanEntity crafter = event.getWhoClicked();
         later(1L, () -> {
-            ItemStack[] current = inv.getMatrix();
-            if (targetMatrixSlot < current.length
-                    && (current[targetMatrixSlot] == null || current[targetMatrixSlot].getType().isAir())) {
-                current[targetMatrixSlot] = returned;
-                inv.setMatrix(current);
+            if (crafter instanceof org.bukkit.entity.Player p && !p.isOnline()) {
                 return;
             }
+            if (!crafter.isValid()) {
+                return;
+            }
+            boolean sameTop = crafter.getOpenInventory().getTopInventory() == inv;
+            if (sameTop) {
+                ItemStack[] current = inv.getMatrix();
+                // Verify the unlit torch was actually consumed so a failed craft never duplicates a matchbox.
+                int torchAfter = (targetTorchSlot < current.length && current[targetTorchSlot] != null
+                        && !current[targetTorchSlot].getType().isAir())
+                        ? current[targetTorchSlot].getAmount() : 0;
+                if (torchAfter >= expectedTorchBefore) {
+                    return;
+                }
+                boolean slotEmpty = targetMatrixSlot < current.length
+                        && (current[targetMatrixSlot] == null || current[targetMatrixSlot].getType().isAir());
+                if (shouldWriteBackToMatrix(true, slotEmpty)) {
+                    current[targetMatrixSlot] = returned;
+                    inv.setMatrix(current);
+                    return;
+                }
+            }
+            // Closed or switched inventory: never touch an unrelated top inventory.
             var overflow = crafter.getInventory().addItem(returned);
             overflow.values().forEach(left -> crafter.getWorld().dropItemNaturally(crafter.getLocation(), left));
         });

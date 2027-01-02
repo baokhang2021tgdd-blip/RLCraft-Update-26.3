@@ -396,6 +396,10 @@ public final class ProgressionModule extends AbstractModule implements Progressi
             if (delta > 0.0) {
                 p.addXp(skill.name(), delta);
             }
+            int ptsGained = ReskillableMath.skillPointsGained(currentLevel, nextLevel, skillPointInterval);
+            if (ptsGained > 0) {
+                p.addSkillPoints(skill.name(), ptsGained);
+            }
             player.playSound(player.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 0.85f, 1.2f);
             plugin.messages().send(player, "progression.level-up",
                     MessageService.ph("skill", skill.displayName()),
@@ -403,6 +407,15 @@ public final class ProgressionModule extends AbstractModule implements Progressi
                     MessageService.ph("level", nextLevel));
             return ReskillableMath.PurchaseResult.SUCCESS;
         }
+    }
+
+    @Override
+    public int getSkillPoints(Player player, SkillType skill) {
+        if (player == null || skill == null) {
+            return 0;
+        }
+        PlayerProfile p = plugin.data().get(player.getUniqueId());
+        return p == null ? 0 : p.skillPoints(skill.name());
     }
 
     @EventHandler

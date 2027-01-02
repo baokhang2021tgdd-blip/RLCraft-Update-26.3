@@ -25,6 +25,9 @@ public interface ProgressionService {
     /** Returns the Reskillable rank ({@code (8 * level) / levelCap}). */
     int getSkillRank(Player player, SkillType skill);
 
+    /** Returns persisted Reskillable skill points for {@code skill}. */
+    int getSkillPoints(Player player, SkillType skill);
+
     /** Returns missing requirement text, or null if the player meets all requirements. */
     String checkRequirements(Player player, ItemStack item);
 
