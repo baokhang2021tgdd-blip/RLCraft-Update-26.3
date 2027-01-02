@@ -52,6 +52,7 @@ public final class RLCraftCommand implements CommandExecutor, TabCompleter {
             case "body" -> handleBody(sender);
             case "season" -> handleSeason(sender);
             case "liner" -> handleLiner(sender, args);
+            case "levelup" -> handleLevelUp(sender, args);
             default -> {
                 sendHelp(sender);
                 yield true;
@@ -357,6 +358,7 @@ public final class RLCraftCommand implements CommandExecutor, TabCompleter {
             if (sender.hasPermission("rlcraft.player")) {
                 out.add("profile");
                 out.add("stats");
+                out.add("levelup");
             }
             if (sender.hasPermission("rlcraft.reload")) out.add("reload");
             if (sender.hasPermission("rlcraft.give")) out.add("give");
@@ -367,6 +369,10 @@ public final class RLCraftCommand implements CommandExecutor, TabCompleter {
             return filter(out, args[0]);
         }
         String sub = args[0].toLowerCase(Locale.ROOT);
+        if (sub.equals("levelup") && sender.hasPermission("rlcraft.player") && args.length == 2) {
+            return filter(java.util.Arrays.stream(dev.rlcraft.extreme.progression.SkillType.values())
+                    .map(s -> s.name().toLowerCase(Locale.ROOT)).toList(), args[1]);
+        }
         if (sub.equals("give") && sender.hasPermission("rlcraft.give")) {
             if (args.length == 2) return filter(onlineNames(), args[1]);
             if (args.length == 3) return filter(plugin.items().ids(), args[2]);
@@ -471,6 +477,50 @@ public final class RLCraftCommand implements CommandExecutor, TabCompleter {
         dev.rlcraft.extreme.survival.temperature.ArmorLiner.apply(hand, liner);
         sender.sendMessage(plugin.messages().parse("<green>Đã gắn " + liner.colorTag() + liner.displayName()
                 + "<reset> <green>vào mảnh giáp đang cầm."));
+        return true;
+    }
+
+    private boolean handleLevelUp(CommandSender sender, String[] args) {
+        if (!(sender instanceof Player player)) {
+            sender.sendMessage(plugin.messages().parse("<red>Chỉ người chơi mới dùng được lệnh này."));
+            return true;
+        }
+        if (deny(sender, "rlcraft.player")) {
+            return true;
+        }
+        if (args.length < 2) {
+            sender.sendMessage(plugin.messages().parse("<yellow>Dùng: /rlcraft levelup <attack|defense|mining|gathering|farming|building|agility|magic>"));
+            return true;
+        }
+        dev.rlcraft.extreme.progression.SkillType skill = dev.rlcraft.extreme.progression.SkillType.parse(args[1]);
+        if (skill == null || "COMBAT".equalsIgnoreCase(args[1])) {
+            sender.sendMessage(plugin.messages().parse("<red>Kỹ năng không hợp lệ. Chọn 1 trong 8 kỹ năng: attack, defense, mining, gathering, farming, building, agility, magic."));
+            return true;
+        }
+        var progOpt = plugin.services().get(dev.rlcraft.extreme.progression.ProgressionService.class);
+        if (progOpt.isEmpty()) {
+            sender.sendMessage(plugin.messages().parse("<red>Hệ thống kỹ năng đang tắt."));
+            return true;
+        }
+        var prog = progOpt.get();
+        int beforeLv = prog.getLevel(player, skill);
+        int cost = prog.getLevelUpCost(player, skill);
+        var result = prog.purchaseLevelUp(player, skill);
+        switch (result) {
+            case SUCCESS -> {
+                int afterLv = prog.getLevel(player, skill);
+                int rank = prog.getSkillRank(player, skill);
+                sender.sendMessage(plugin.messages().parse("<green>✔ Đã nâng <white>" + skill.displayName()
+                        + "</white> từ cấp <white>" + beforeLv + "</white> → <gold>" + afterLv
+                        + "</gold> (tốn <aqua>" + cost + " cấp XP</aqua>, bậc <yellow>" + rank + "</yellow>)."));
+            }
+            case ALREADY_CAPPED -> sender.sendMessage(plugin.messages().parse(
+                    "<yellow>Kỹ năng <white>" + skill.displayName() + "</white> đã đạt cấp tối đa (" + beforeLv + ")."));
+            case INSUFFICIENT_XP -> sender.sendMessage(plugin.messages().parse(
+                    "<red>Không đủ XP! Cần <white>" + cost + "</white> cấp XP (hiện có <white>"
+                            + player.getLevel() + "</white>) để nâng <white>" + skill.displayName() + "</white>."));
+            case INVALID_SKILL -> sender.sendMessage(plugin.messages().parse("<red>Kỹ năng không hợp lệ."));
+        }
         return true;
     }
 

@@ -94,6 +94,29 @@ public final class RealisticTorchModule extends AbstractModule implements Listen
         return createsFire && isAirTarget && remainingUses > 0;
     }
 
+    /** Pure helper for D12-02: remaining matchbox uses after one relighting craft (0 = consumed). */
+    public static int computeRemainingMatchboxUses(int currentUses) {
+        return Math.max(0, currentUses - 1);
+    }
+
+    /** Pure helper for D12-02: repaired matchbox uses from combining two matchboxes, clamped to maxUses. */
+    public static int computeMatchboxRepairUses(int usesA, int usesB, int maxUses) {
+        if (maxUses <= 0) {
+            return 0;
+        }
+        return Math.min(maxUses, Math.max(0, usesA) + Math.max(0, usesB));
+    }
+
+    /** Pure helper for D12-02: validates both repair inputs are genuine matchbox items with positive uses. */
+    public static boolean isValidMatchboxRepair(boolean isMatchboxA, int usesA, boolean isMatchboxB, int usesB) {
+        return isMatchboxA && isMatchboxB && usesA > 0 && usesB > 0;
+    }
+
+    /** Pure helper for D12-02: validates torch relighting inputs (genuine unlit_torch + matchbox with uses > 0). */
+    public static boolean isValidMatchboxRelight(boolean isUnlitTorch, boolean isMatchbox, int matchboxUses) {
+        return isUnlitTorch && isMatchbox && matchboxUses > 0;
+    }
+
     @Override
     protected void onEnable() {
         loadConfig();
@@ -140,14 +163,20 @@ public final class RealisticTorchModule extends AbstractModule implements Listen
     /**
      * Registers exact verified recipes from {@code RealisticTorches-1.12.2-2.1.2.jar}:
      * - {@code matchbox.json}: shaped ["PPP", "SSS"] (paper + any wooden slab) -> 1 matchbox
-     * - {@code matchbox_repair.json}: shapeless 2 matchbox -> 1 matchbox
-     * - {@code torch_lit.json}: shapeless 1 unlit_torch + 1 matchbox -> 1 torch
+     * - {@code matchbox_repair.json}: shapeless 2 matchbox (any damage) -> 1 matchbox
+     * - {@code torch_lit.json}: shapeless 1 unlit_torch + 1 matchbox (any damage) -> 1 torch
+     *
+     * <p>D12-02: Uses {@link Material#FLINT_AND_STEEL} as the recipe placeholder so damaged matchboxes
+     * (whose PDC/lore uses count differs from a fresh item) match, while {@code PrepareItemCraftEvent}
+     * strictly validates custom PDC item identity and {@code CraftItemEvent} returns the damaged container item.
      */
     private void registerMatchboxRecipes(ItemStack unlit) {
         ItemStack matchbox = plugin.items().create("matchbox", 1);
         if (matchbox == null) {
             return;
         }
+        plugin.items().resolve(matchbox).ifPresent(def ->
+                dev.rlcraft.extreme.item.ItemFactory.setUses(plugin, matchbox, def, matchboxDurability));
         // 1. matchbox.json
         NamespacedKey craftKey = Keys.key("matchbox");
         Bukkit.removeRecipe(craftKey);
@@ -158,23 +187,22 @@ public final class RealisticTorchModule extends AbstractModule implements Listen
         Bukkit.addRecipe(craft);
         relightRecipeKeys.add(craftKey);
 
-        // 2. matchbox_repair.json
+        // 2. matchbox_repair.json (accepts any-damage matchboxes; validated in PrepareItemCraftEvent)
         NamespacedKey repairKey = Keys.key("matchbox_repair");
         Bukkit.removeRecipe(repairKey);
-        RecipeChoice matchboxChoice = new RecipeChoice.ExactChoice(List.of(matchbox));
         ShapelessRecipe repair = new ShapelessRecipe(repairKey, matchbox.clone());
-        repair.addIngredient(matchboxChoice);
-        repair.addIngredient(matchboxChoice);
+        repair.addIngredient(Material.FLINT_AND_STEEL);
+        repair.addIngredient(Material.FLINT_AND_STEEL);
         Bukkit.addRecipe(repair);
         relightRecipeKeys.add(repairKey);
 
-        // 3. torch_lit.json (unlit_torch + matchbox -> torch)
+        // 3. torch_lit.json (unlit_torch + any-damage matchbox -> torch; returns damaged matchbox)
         if (unlit != null) {
             NamespacedKey lightKey = Keys.key("relight_torch_matchbox");
             Bukkit.removeRecipe(lightKey);
             ShapelessRecipe light = new ShapelessRecipe(lightKey, new ItemStack(Material.TORCH, 1));
             light.addIngredient(new RecipeChoice.ExactChoice(List.of(unlit)));
-            light.addIngredient(matchboxChoice);
+            light.addIngredient(Material.FLINT_AND_STEEL);
             Bukkit.addRecipe(light);
             relightRecipeKeys.add(lightKey);
         }
@@ -370,6 +398,149 @@ public final class RealisticTorchModule extends AbstractModule implements Listen
                 }
             }
         }
+    }
+
+    /**
+     * D12-02: Validates custom PDC identity for {@code matchbox_repair} and {@code relight_torch_matchbox}
+     * so damaged matchboxes are accepted while vanilla flint-and-steel is strictly rejected.
+     */
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onPrepareMatchboxCraft(org.bukkit.event.inventory.PrepareItemCraftEvent event) {
+        org.bukkit.inventory.Recipe recipe = event.getRecipe();
+        if (!(recipe instanceof org.bukkit.Keyed keyed)) {
+            return;
+        }
+        String key = keyed.getKey().getKey();
+        if (!"matchbox_repair".equals(key) && !"relight_torch_matchbox".equals(key)) {
+            return;
+        }
+        ItemStack[] matrix = event.getInventory().getMatrix();
+        if ("matchbox_repair".equals(key)) {
+            ItemStack[] boxes = new ItemStack[2];
+            int count = 0;
+            for (ItemStack item : matrix) {
+                if (item == null || item.getType().isAir()) {
+                    continue;
+                }
+                if (count >= 2) {
+                    event.getInventory().setResult(null);
+                    return;
+                }
+                boxes[count++] = item;
+            }
+            if (count != 2) {
+                event.getInventory().setResult(null);
+                return;
+            }
+            var defA = plugin.items().resolve(boxes[0]).orElse(null);
+            var defB = plugin.items().resolve(boxes[1]).orElse(null);
+            boolean isA = defA != null && "matchbox".equals(defA.id());
+            boolean isB = defB != null && "matchbox".equals(defB.id());
+            int usesA = isA ? dev.rlcraft.extreme.item.ItemFactory.getUses(boxes[0], defA) : 0;
+            int usesB = isB ? dev.rlcraft.extreme.item.ItemFactory.getUses(boxes[1], defB) : 0;
+            if (!isValidMatchboxRepair(isA, usesA, isB, usesB)) {
+                event.getInventory().setResult(null);
+                return;
+            }
+            ItemStack repaired = plugin.items().create("matchbox", 1);
+            if (repaired != null) {
+                int maxUses = Math.min(matchboxDurability, defA.maxUses());
+                dev.rlcraft.extreme.item.ItemFactory.setUses(plugin, repaired, defA,
+                        computeMatchboxRepairUses(usesA, usesB, maxUses));
+                event.getInventory().setResult(repaired);
+            }
+        } else {
+            // relight_torch_matchbox
+            ItemStack torchItem = null;
+            ItemStack boxItem = null;
+            for (ItemStack item : matrix) {
+                if (item == null || item.getType().isAir()) {
+                    continue;
+                }
+                var def = plugin.items().resolve(item).orElse(null);
+                if (def == null) {
+                    event.getInventory().setResult(null);
+                    return;
+                }
+                if ("unlit_torch".equals(def.id()) && torchItem == null) {
+                    torchItem = item;
+                } else if ("matchbox".equals(def.id()) && boxItem == null) {
+                    boxItem = item;
+                } else {
+                    event.getInventory().setResult(null);
+                    return;
+                }
+            }
+            var boxDef = boxItem != null ? plugin.items().resolve(boxItem).orElse(null) : null;
+            int uses = boxDef != null ? dev.rlcraft.extreme.item.ItemFactory.getUses(boxItem, boxDef) : 0;
+            if (!isValidMatchboxRelight(torchItem != null, boxDef != null, uses)) {
+                event.getInventory().setResult(null);
+            }
+        }
+    }
+
+    /**
+     * D12-02: Implements {@code ItemMatchbox#getContainerItem} for {@code relight_torch_matchbox}:
+     * returns the matchbox with {@code uses - 1} instead of consuming all 64 uses.
+     * Prevents shift-click duplication by requiring single-craft execution on container recipes.
+     */
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onMatchboxCraft(org.bukkit.event.inventory.CraftItemEvent event) {
+        org.bukkit.inventory.Recipe recipe = event.getRecipe();
+        if (!(recipe instanceof org.bukkit.Keyed keyed)) {
+            return;
+        }
+        String key = keyed.getKey().getKey();
+        if (!"relight_torch_matchbox".equals(key)) {
+            return;
+        }
+        if (event.isShiftClick()) {
+            event.setCancelled(true);
+            return;
+        }
+        org.bukkit.inventory.CraftingInventory inv = event.getInventory();
+        ItemStack[] matrix = inv.getMatrix();
+        int boxSlot = -1;
+        ItemStack boxSnapshot = null;
+        dev.rlcraft.extreme.item.CustomItem boxDef = null;
+        for (int i = 0; i < matrix.length; i++) {
+            ItemStack item = matrix[i];
+            if (item == null || item.getType().isAir()) {
+                continue;
+            }
+            var def = plugin.items().resolve(item).orElse(null);
+            if (def != null && "matchbox".equals(def.id())) {
+                boxSlot = i;
+                boxSnapshot = item.clone();
+                boxDef = def;
+                break;
+            }
+        }
+        if (boxSlot < 0 || boxSnapshot == null || boxDef == null) {
+            event.setCancelled(true);
+            return;
+        }
+        int remainingUses = computeRemainingMatchboxUses(
+                dev.rlcraft.extreme.item.ItemFactory.getUses(boxSnapshot, boxDef));
+        if (remainingUses <= 0) {
+            return; // Final use consumed cleanly.
+        }
+        final int targetMatrixSlot = boxSlot;
+        final ItemStack returned = boxSnapshot;
+        final dev.rlcraft.extreme.item.CustomItem defFinal = boxDef;
+        dev.rlcraft.extreme.item.ItemFactory.setUses(plugin, returned, defFinal, remainingUses);
+        org.bukkit.entity.HumanEntity crafter = event.getWhoClicked();
+        later(1L, () -> {
+            ItemStack[] current = inv.getMatrix();
+            if (targetMatrixSlot < current.length
+                    && (current[targetMatrixSlot] == null || current[targetMatrixSlot].getType().isAir())) {
+                current[targetMatrixSlot] = returned;
+                inv.setMatrix(current);
+                return;
+            }
+            var overflow = crafter.getInventory().addItem(returned);
+            overflow.values().forEach(left -> crafter.getWorld().dropItemNaturally(crafter.getLocation(), left));
+        });
     }
 
     private static boolean isLitTorch(Material type) {

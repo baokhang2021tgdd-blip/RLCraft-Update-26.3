@@ -97,7 +97,12 @@ public final class ItemsModule extends AbstractModule implements Listener {
             String type = String.valueOf(rec.getOrDefault("type", "shaped")).toLowerCase(Locale.ROOT);
             NamespacedKey key = Keys.key("recipe_" + def.id());
             Bukkit.removeRecipe(key);
-            ItemStack result = ItemFactory.build(plugin, def, 1);
+            int outAmount = 1;
+            Object amtObj = rec.get("amount");
+            if (amtObj instanceof Number n) {
+                outAmount = Math.max(1, Math.min(64, n.intValue()));
+            }
+            ItemStack result = ItemFactory.build(plugin, def, outAmount);
 
             try {
                 if (type.equals("shapeless")) {

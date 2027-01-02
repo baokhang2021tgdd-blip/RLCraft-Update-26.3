@@ -120,6 +120,8 @@ sleep:
     severe: 85.0
 
 progression:
+  # [VERIFIED] Reskillable-1.12.2-1.13.0.jar uses vanilla XP-level purchasing, not action XP
+  action-xp-enabled: false
   ignore-spawner-xp: true
   # [VERIFIED] Reskillable-1.12.2-1.13.0.jar + config/reskillable.cfg
   reskillable:

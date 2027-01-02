@@ -82,6 +82,17 @@ public final class ReskillableMath {
     }
 
     /**
+     * Exact {@code ExperienceHelper#getPlayerXP(EntityPlayer)}:
+     * {@code getExperienceForLevel(level) + (int)(exp * expToLevel)}.
+     * Avoids relying on Bukkit/Paper's {@code Player#getTotalExperience()} which can be stale.
+     */
+    public static int currentPlayerXp(int level, float expProgress, int expToLevel) {
+        int base = experienceForLevel(Math.max(0, level));
+        float clampedProgress = Math.max(0.0f, Math.min(1.0f, expProgress));
+        return base + (int) (clampedProgress * Math.max(0, expToLevel));
+    }
+
+    /**
      * Drains {@code experienceForLevel(costLevels)} XP points when {@code playerLevel >= costLevels},
      * matching {@code MessageLevelUp#handleMessage}. Returns the new total XP, or {@code -1} if insufficient.
      */

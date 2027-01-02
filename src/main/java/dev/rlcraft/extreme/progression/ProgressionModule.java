@@ -39,6 +39,7 @@ import java.util.Map;
 public final class ProgressionModule extends AbstractModule implements ProgressionService, Listener {
 
     private LevelCurve curve = new LevelCurve(100.0, 1.35, ReskillableMath.DEFAULT_LEVEL_CAP);
+    private boolean actionXpEnabled = false; // Reskillable v2.9.3 uses vanilla XP level purchasing, not action XP
     private int baseLevelCost = ReskillableMath.DEFAULT_BASE_LEVEL_COST;
     private int levelCap = ReskillableMath.DEFAULT_LEVEL_CAP;
     private int skillPointInterval = ReskillableMath.DEFAULT_SKILL_POINT_INTERVAL;
@@ -69,6 +70,7 @@ public final class ProgressionModule extends AbstractModule implements Progressi
 
     private void loadConfig() {
         ConfigurationSection cfg = section();
+        actionXpEnabled = cfg.getBoolean("action-xp-enabled", false);
         baseLevelCost = Math.max(0, cfg.getInt("reskillable.base-level-cost", ReskillableMath.DEFAULT_BASE_LEVEL_COST));
         levelCap = Math.max(1, cfg.getInt("reskillable.level-cap", ReskillableMath.DEFAULT_LEVEL_CAP));
         skillPointInterval = Math.max(1, cfg.getInt("reskillable.skill-point-interval", ReskillableMath.DEFAULT_SKILL_POINT_INTERVAL));
@@ -138,6 +140,9 @@ public final class ProgressionModule extends AbstractModule implements Progressi
             return;
         }
 
+        if (!actionXpEnabled) {
+            return;
+        }
         Block block = event.getBlock();
         Material type = block.getType();
         boolean placed = (isOre(type) || isLog(type)) && PlacedBlockTracker.consumeIfPlaced(block);
@@ -156,6 +161,9 @@ public final class ProgressionModule extends AbstractModule implements Progressi
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onKill(EntityDeathEvent event) {
+        if (!actionXpEnabled) {
+            return;
+        }
         LivingEntity entity = event.getEntity();
         Player killer = entity.getKiller();
         if (killer == null || !plugin.worlds().allowed(killer.getWorld())) {
@@ -180,8 +188,8 @@ public final class ProgressionModule extends AbstractModule implements Progressi
                 return;
             }
         }
-        // Grant Defense XP when taking real damage
-        if (event.getEntity() instanceof Player defender && plugin.worlds().allowed(defender.getWorld())
+        // Grant Defense XP when taking real damage (only when legacy action-XP mode is enabled)
+        if (actionXpEnabled && event.getEntity() instanceof Player defender && plugin.worlds().allowed(defender.getWorld())
                 && defender.getGameMode() != GameMode.CREATIVE && event.getFinalDamage() >= 1.0) {
             addXp(defender, SkillType.DEFENSE, Math.min(15.0, event.getFinalDamage() * 1.5));
         }
@@ -189,6 +197,9 @@ public final class ProgressionModule extends AbstractModule implements Progressi
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onFish(PlayerFishEvent event) {
+        if (!actionXpEnabled) {
+            return;
+        }
         if (event.getState() == PlayerFishEvent.State.CAUGHT_FISH && plugin.worlds().allowed(event.getPlayer().getWorld())) {
             addXp(event.getPlayer(), SkillType.GATHERING, 14.0);
         }
@@ -196,6 +207,9 @@ public final class ProgressionModule extends AbstractModule implements Progressi
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onEnchant(EnchantItemEvent event) {
+        if (!actionXpEnabled) {
+            return;
+        }
         if (plugin.worlds().allowed(event.getEnchanter().getWorld())) {
             addXp(event.getEnchanter(), SkillType.MAGIC, 15.0 + event.getExpLevelCost() * 2.0);
         }
@@ -363,8 +377,10 @@ public final class ProgressionModule extends AbstractModule implements Progressi
                 return result;
             }
             if (!creative) {
+                int currentTotalXp = ReskillableMath.currentPlayerXp(
+                        player.getLevel(), player.getExp(), player.getExpToLevel());
                 int newTotalXp = ReskillableMath.drainXpForPurchase(
-                        player.getTotalExperience(), player.getLevel(), cost);
+                        currentTotalXp, player.getLevel(), cost);
                 if (newTotalXp < 0) {
                     return ReskillableMath.PurchaseResult.INSUFFICIENT_XP;
                 }
