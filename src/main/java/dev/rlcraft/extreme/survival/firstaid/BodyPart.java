@@ -7,14 +7,14 @@ import java.util.Locale;
  * Default max HP matches First Aid's scaled 4–6 HP regions (Head/Body are fatal when depleted).
  */
 public enum BodyPart {
-    HEAD("Đầu", 4.0, true, null, 4),
+    HEAD("Đầu", 6.0, true, null, 4),
     BODY("Thân", 6.0, true, null, 13),
-    LEFT_ARM("Tay Trái", 4.0, false, BODY, 12),
-    RIGHT_ARM("Tay Phải", 4.0, false, BODY, 14),
-    LEFT_LEG("Chân Trái", 4.0, false, BODY, 21),
-    RIGHT_LEG("Chân Phải", 4.0, false, BODY, 23),
-    LEFT_FOOT("Bàn Chân Trái", 4.0, false, LEFT_LEG, 20),
-    RIGHT_FOOT("Bàn Chân Phải", 4.0, false, RIGHT_LEG, 24);
+    LEFT_ARM("Tay Trái", 6.0, false, BODY, 12),
+    RIGHT_ARM("Tay Phải", 6.0, false, BODY, 14),
+    LEFT_LEG("Chân Trái", 6.0, false, BODY, 21),
+    RIGHT_LEG("Chân Phải", 6.0, false, BODY, 23),
+    LEFT_FOOT("Bàn Chân Trái", 6.0, false, LEFT_LEG, 20),
+    RIGHT_FOOT("Bàn Chân Phải", 6.0, false, RIGHT_LEG, 24);
 
     private final String displayName;
     private final double defaultMaxHp;

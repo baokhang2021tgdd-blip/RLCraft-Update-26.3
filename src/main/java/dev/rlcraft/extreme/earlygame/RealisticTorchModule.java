@@ -71,7 +71,7 @@ public final class RealisticTorchModule extends AbstractModule implements Listen
     private final List<NamespacedKey> relightRecipeKeys = new ArrayList<>();
     private final AtomicBoolean dirty = new AtomicBoolean(false);
     private Path storeFile;
-    private long burnDurationMs = 3600_000L;
+    private long burnDurationMs = 28_800_000L; // 576000 ticks = 28800s = 8h (realistictorches.cfg)
     private int maxTracked = 4000;
 
     public RealisticTorchModule(RLCraftPlugin plugin) {
@@ -104,7 +104,7 @@ public final class RealisticTorchModule extends AbstractModule implements Listen
     }
 
     private void loadConfig() {
-        burnDurationMs = Math.max(30L, section().getLong("burn-seconds", 3600L)) * 1000L;
+        burnDurationMs = Math.max(30L, section().getLong("burn-seconds", 28800L)) * 1000L;
         maxTracked = Math.max(100, section().getInt("max-tracked", 4000));
     }
 

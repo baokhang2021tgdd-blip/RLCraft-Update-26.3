@@ -74,4 +74,60 @@ public final class BodyHealthMath {
         }
         return Numbers.clamp(worst, 0.0, 1.0);
     }
+
+    /**
+     * C03 — firstaid.cfg {@code externalhealing.sleepHealPercentage}:
+     * "Specifies how much percent of the max health should be restored when sleeping".
+     */
+    public static double sleepHealAmount(double maxHp, double sleepHealPercentage) {
+        if (maxHp <= 0.0 || sleepHealPercentage <= 0.0) {
+            return 0.0;
+        }
+        return maxHp * Numbers.clamp(sleepHealPercentage, 0.0, 1.0);
+    }
+
+    /**
+     * C04 — firstaid.cfg {@code debuffs.arms.miningfatigueconditions}:
+     * <= 0.01 -> Strength 2 (amplifier 1); <= 0.21 -> Strength 1 (amplifier 0); else 0 (none).
+     */
+    public static int armFatigueStrength(double healthRatio) {
+        if (healthRatio <= 0.01) {
+            return 2;
+        }
+        if (healthRatio <= 0.21) {
+            return 1;
+        }
+        return 0;
+    }
+
+    /**
+     * C04 — firstaid.cfg {@code debuffs.legsandfeet.slownessconditions}:
+     * <= 0.01 -> Strength 4; <= 0.21 -> Strength 2; <= 0.41 -> Strength 1; else 0 (none).
+     */
+    public static int legSlownessStrength(double healthRatio) {
+        if (healthRatio <= 0.01) {
+            return 4;
+        }
+        if (healthRatio <= 0.21) {
+            return 2;
+        }
+        if (healthRatio <= 0.41) {
+            return 1;
+        }
+        return 0;
+    }
+
+    /**
+     * C04 — firstaid.cfg {@code debuffs.body.weaknessconditions}:
+     * <= 0.11 -> Strength 2; <= 0.21 -> Strength 1; else 0 (none).
+     */
+    public static int bodyWeaknessStrength(double healthRatio) {
+        if (healthRatio <= 0.11) {
+            return 2;
+        }
+        if (healthRatio <= 0.21) {
+            return 1;
+        }
+        return 0;
+    }
 }

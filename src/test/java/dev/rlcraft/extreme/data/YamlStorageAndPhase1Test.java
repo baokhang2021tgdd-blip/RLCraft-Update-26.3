@@ -57,10 +57,16 @@ class YamlStorageAndPhase1Test {
 
     @Test
     void seasonCyclesDeterministically() {
-        assertSame(Season.SPRING, Season.ofDay(0, 24));
-        assertSame(Season.SUMMER, Season.ofDay(24, 24));
-        assertSame(Season.AUTUMN, Season.ofDay(48, 24));
-        assertSame(Season.WINTER, Season.ofDay(72, 24));
-        assertSame(Season.SPRING, Season.ofDay(96, 24));
+        assertEquals(21, Season.DEFAULT_DAYS_PER_SEASON);
+        assertSame(Season.SPRING, Season.ofDay(0, 21));
+        assertSame(Season.SUMMER, Season.ofDay(21, 21));
+        assertSame(Season.AUTUMN, Season.ofDay(42, 21));
+        assertSame(Season.WINTER, Season.ofDay(63, 21));
+        assertSame(Season.SPRING, Season.ofDay(84, 21));
+
+        assertEquals(0.0, Season.SPRING.defaultTempOffset(), 0.001);
+        assertEquals(5.0, Season.SUMMER.defaultTempOffset(), 0.001);
+        assertEquals(0.0, Season.AUTUMN.defaultTempOffset(), 0.001);
+        assertEquals(-14.0, Season.WINTER.defaultTempOffset(), 0.001);
     }
 }

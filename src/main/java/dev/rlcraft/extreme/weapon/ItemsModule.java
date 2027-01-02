@@ -291,11 +291,7 @@ public final class ItemsModule extends AbstractModule implements Listener {
                         .count();
                 plugin.services().get(SleepService.class).ifPresent(s -> s.reduceFatigue(player, 100.0));
                 plugin.services().get(dev.rlcraft.extreme.survival.firstaid.FirstAidService.class)
-                        .ifPresent(fa -> {
-                            for (dev.rlcraft.extreme.survival.firstaid.BodyPart part : dev.rlcraft.extreme.survival.firstaid.BodyPart.values()) {
-                                fa.healPart(player, part, 1.0);
-                            }
-                        });
+                        .ifPresent(fa -> fa.applySleepHeal(player));
                 if (awakeOthers > 0) {
                     player.sendMessage(plugin.messages().parse(
                             "<yellow>☾ Bạn đã nghỉ ngơi trong túi ngủ (hồi mệt mỏi & máu nhẹ). Còn <white>"

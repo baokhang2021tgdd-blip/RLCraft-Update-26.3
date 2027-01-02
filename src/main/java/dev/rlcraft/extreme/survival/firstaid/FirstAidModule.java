@@ -50,6 +50,7 @@ public final class FirstAidModule extends AbstractModule implements FirstAidServ
     private final Set<UUID> forcingDeath = ConcurrentHashMap.newKeySet();
     private boolean disableNaturalRegen = true;
     private double damageScale = 0.65;
+    private double sleepHealPercentage = 0.50; // firstaid.cfg: externalhealing.sleepHealPercentage=0.50
 
     public FirstAidModule(RLCraftPlugin plugin) {
         super(plugin, "firstaid", "Sát thương 8 vùng cơ thể (First Aid)");
@@ -78,6 +79,7 @@ public final class FirstAidModule extends AbstractModule implements FirstAidServ
         var cfg = section();
         disableNaturalRegen = cfg.getBoolean("disable-natural-regen", true);
         damageScale = cfg.getDouble("damage-scale", 0.65);
+        sleepHealPercentage = Numbers.clamp(cfg.getDouble("sleep-heal-percentage", 0.50), 0.0, 1.0);
         for (BodyPart part : BodyPart.values()) {
             double val = cfg.getDouble("max-hp." + part.name().toLowerCase(), part.defaultMaxHp());
             maxHp.put(part, Math.max(1.0, val));
@@ -138,6 +140,28 @@ public final class FirstAidModule extends AbstractModule implements FirstAidServ
         for (BodyPart part : BodyPart.values()) {
             double max = getMaxHp(part);
             p.setBodyPartHp(part.name(), max, max);
+        }
+        syncVanillaHealth(player, p);
+    }
+
+    @Override
+    public double getSleepHealPercentage() {
+        return sleepHealPercentage;
+    }
+
+    @Override
+    public void applySleepHeal(Player player) {
+        PlayerProfile p = plugin.data().get(player.getUniqueId());
+        if (p == null) {
+            return;
+        }
+        for (BodyPart part : BodyPart.values()) {
+            double max = getMaxHp(part);
+            double heal = BodyHealthMath.sleepHealAmount(max, sleepHealPercentage);
+            if (heal > 0.0) {
+                double before = p.bodyPartHp(part.name(), max);
+                p.setBodyPartHp(part.name(), Math.min(max, before + heal), max);
+            }
         }
         syncVanillaHealth(player, p);
     }
@@ -365,24 +389,33 @@ public final class FirstAidModule extends AbstractModule implements FirstAidServ
                             p.bodyPartHp(BodyPart.LEFT_FOOT.name(), getMaxHp(BodyPart.LEFT_FOOT)) / getMaxHp(BodyPart.LEFT_FOOT),
                             p.bodyPartHp(BodyPart.RIGHT_FOOT.name(), getMaxHp(BodyPart.RIGHT_FOOT)) / getMaxHp(BodyPart.RIGHT_FOOT)));
 
-            if (headRatio < 0.35 && nausea != null) {
-                player.addPotionEffect(new PotionEffect(nausea, 80, 0, true, false, false));
-            }
-            if (headRatio < 0.25 && blindness != null) {
+            // C02: firstaid.cfg debuffs.head.nausea = false, blindness = true
+            if (headRatio <= 0.25 && blindness != null) {
                 player.addPotionEffect(new PotionEffect(blindness, 60, 0, true, false, false));
             }
-            if (bodyRatio < 0.35 && weakness != null) {
-                player.addPotionEffect(new PotionEffect(weakness, 60, 0, true, false, false));
-            }
-            if (armRatio < 0.30 && fatigue != null) {
-                int amp = armRatio <= 0.01 ? 1 : 0;
-                player.addPotionEffect(new PotionEffect(fatigue, 60, amp, true, false, false));
-            }
-            if (legRatio < 0.30 && slowness != null) {
-                int amp = legRatio <= 0.01 ? 1 : 0;
-                player.addPotionEffect(new PotionEffect(slowness, 60, amp, true, false, false));
-            }
+            // C04: firstaid.cfg debuffs.body.weaknessconditions (<=0.11 str 2, <=0.21 str 1)
+            applyThresholdDebuff(player, weakness, BodyHealthMath.bodyWeaknessStrength(bodyRatio));
+            // C04: firstaid.cfg debuffs.arms.miningfatigueconditions (<=0.01 str 2, <=0.21 str 1)
+            applyThresholdDebuff(player, fatigue, BodyHealthMath.armFatigueStrength(armRatio));
+            // C04: firstaid.cfg debuffs.legsandfeet.slownessconditions (<=0.01 str 4, <=0.21 str 2, <=0.41 str 1)
+            applyThresholdDebuff(player, slowness, BodyHealthMath.legSlownessStrength(legRatio));
         }
+    }
+
+    private static void applyThresholdDebuff(Player player, PotionEffectType type, int strength) {
+        if (type == null) {
+            return;
+        }
+        if (strength <= 0) {
+            // Only clear short ambient First Aid debuffs (do not strip longer external potions).
+            PotionEffect existing = player.getPotionEffect(type);
+            if (existing != null && existing.isAmbient() && existing.getDuration() <= 80) {
+                player.removePotionEffect(type);
+            }
+            return;
+        }
+        int amplifier = Math.max(0, strength - 1);
+        player.addPotionEffect(new PotionEffect(type, 60, amplifier, true, false, false));
     }
 
     @Override

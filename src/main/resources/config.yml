@@ -71,10 +71,10 @@ temperature:
   rain-offset: -5.0
   snow-storm-offset: -10.0
   altitude-per-10-blocks: -1.2
-  # [UNVERIFIED] Số ngày mỗi mùa sẽ được đối chiếu lại khi có config Serene Seasons gốc v2.9.3
+  # [VERIFIED] sereneseasons/seasons.cfg: Sub Season Duration = 7 * 3 = 21 ngày/mùa
   season:
     enabled: true
-    days-per-season: 24
+    days-per-season: 21
   thresholds:
     cold-warn: 30.0
     cold-severe: 15.0
@@ -193,27 +193,36 @@ items:
   # Tự động cập nhật custom_model_data của vật phẩm cũ trong túi đồ khi người chơi vào server
   sync-model-data-on-join: true
 
-# First Aid - Sát thương 8 vùng cơ thể (chuẩn RLCraft 2.9.3)
+# First Aid - Sát thương 8 vùng cơ thể (chuẩn RLCraft 2.9.3 firstaid.cfg)
 firstaid:
   disable-natural-regen: true
+  # [UNVERIFIED] Hệ số damage-scale tạm (không có trường tương ứng trực tiếp trong firstaid.cfg)
   damage-scale: 0.65
+  # [VERIFIED] firstaid.cfg: externalhealing.sleepHealPercentage = 0.50
+  sleep-heal-percentage: 0.50
+  # [VERIFIED] firstaid.cfg: maxHealth* = 6 cho toàn bộ 8 vùng
   max-hp:
-    head: 4.0
+    head: 6.0
     body: 6.0
-    left_arm: 4.0
-    right_arm: 4.0
-    left_leg: 4.0
-    right_leg: 4.0
-    left_foot: 4.0
-    right_foot: 4.0
+    left_arm: 6.0
+    right_arm: 6.0
+    left_leg: 6.0
+    right_leg: 6.0
+    left_foot: 6.0
+    right_foot: 6.0
 
-# No Tree Punching - Đầu game khắc nghiệt
+# No Tree Punching - Đầu game khắc nghiệt (chuẩn RLCraft 2.9.3 notreepunching.cfg)
 no_tree_punching:
   block-tree-punch: true
-  fiber-drop-chance: 0.45
-  knap-break-chance: 0.35
+  # [VERIFIED] tallGrassDropPlantFiberChance = 0.5 (chỉ khi dùng dao)
+  fiber-drop-chance: 0.5
+  # [VERIFIED] flintKnappingChance = 0.6
+  knap-break-chance: 0.6
+  # [VERIFIED] leavesStickDropChance = 0.3
+  leaves-stick-drop-chance: 0.3
 
-# Realistic Torches - Đuốc cháy hết theo thời gian
+# Realistic Torches - Đuốc cháy hết theo thời gian (chuẩn RLCraft 2.9.3 realistictorches.cfg)
 realistic_torches:
-  burn-seconds: 3600
+  # [VERIFIED] torch.burnoutTime = 576000 ticks = 28800s (8 giờ)
+  burn-seconds: 28800
   max-tracked: 4000

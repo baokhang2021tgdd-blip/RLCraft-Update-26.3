@@ -14,6 +14,7 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.block.BlockBreakEvent;
+import org.bukkit.event.block.BlockDropItemEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
@@ -24,10 +25,11 @@ import java.util.Set;
 import java.util.concurrent.ThreadLocalRandom;
 
 /**
- * RLCraft No Tree Punching early-game mechanics:
+ * RLCraft No Tree Punching early-game mechanics calibrated to v2.9.3 {@code notreepunching.cfg}:
  * - Blocks punching logs/wood without an axe or flint hatchet.
- * - Right-clicking hard stone with Flint knaps it into Flint Shards.
- * - Breaking grass/tall grass drops Plant Fiber for crafting early flint tools.
+ * - Right-clicking hard stone with Flint knaps it into Flint Shards (chance {@code 0.6}).
+ * - Breaking grass/tall grass drops Plant Fiber (chance {@code 0.5}) ONLY when using a knife.
+ * - Breaking leaves drops a Stick (chance {@code 0.3}) without duplicating vanilla stick drops.
  */
 public final class NoTreePunchingModule extends AbstractModule implements Listener {
 
@@ -41,8 +43,9 @@ public final class NoTreePunchingModule extends AbstractModule implements Listen
     );
 
     private boolean blockTreePunch = true;
-    private double fiberDropChance = 0.45;
-    private double knapBreakChance = 0.35;
+    private double fiberDropChance = 0.5;   // notreepunching.cfg: tallGrassDropPlantFiberChance=0.5
+    private double knapBreakChance = 0.6;   // notreepunching.cfg: flintKnappingChance=0.6
+    private double leavesStickChance = 0.3; // notreepunching.cfg: leavesStickDropChance=0.3
 
     public NoTreePunchingModule(RLCraftPlugin plugin) {
         super(plugin, "no_tree_punching", "Cấm đấm gỗ & Chế tạo đá lửa (No Tree Punching)");
@@ -62,8 +65,9 @@ public final class NoTreePunchingModule extends AbstractModule implements Listen
     private void loadConfig() {
         var cfg = section();
         blockTreePunch = cfg.getBoolean("block-tree-punch", true);
-        fiberDropChance = cfg.getDouble("fiber-drop-chance", 0.45);
-        knapBreakChance = cfg.getDouble("knap-break-chance", 0.35);
+        fiberDropChance = cfg.getDouble("fiber-drop-chance", 0.5);
+        knapBreakChance = cfg.getDouble("knap-break-chance", 0.6);
+        leavesStickChance = cfg.getDouble("leaves-stick-drop-chance", 0.3);
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
@@ -85,11 +89,41 @@ public final class NoTreePunchingModule extends AbstractModule implements Listen
             return;
         }
 
-        if (FIBER_PLANTS.contains(type) && ThreadLocalRandom.current().nextDouble() < fiberDropChance) {
+        // C07: notreepunching.cfg — tall grass drops plant fiber ONLY when broken with a knife.
+        if (FIBER_PLANTS.contains(type) && isKnife(hand)
+                && ThreadLocalRandom.current().nextDouble() < fiberDropChance) {
             ItemStack fiber = plugin.items().create("plant_fiber", 1);
             if (fiber != null) {
                 block.getWorld().dropItemNaturally(block.getLocation().add(0.5, 0.3, 0.5), fiber);
             }
+        }
+    }
+
+    /**
+     * C08: notreepunching.cfg {@code leavesStickDropChance=0.3}.
+     * Uses {@link BlockDropItemEvent} so unrelated vanilla drops (saplings, apples) are preserved
+     * and we do NOT duplicate a stick if vanilla already dropped one.
+     */
+    @EventHandler(priority = EventPriority.NORMAL, ignoreCancelled = true)
+    public void onLeafDrop(BlockDropItemEvent event) {
+        Player player = event.getPlayer();
+        if (!plugin.worlds().allowed(player.getWorld())
+                || player.getGameMode() == GameMode.CREATIVE
+                || player.getGameMode() == GameMode.SPECTATOR) {
+            return;
+        }
+        if (!Tag.LEAVES.isTagged(event.getBlockState().getType())) {
+            return;
+        }
+        boolean alreadyHasStick = event.getItems().stream()
+                .anyMatch(item -> item.getItemStack().getType() == Material.STICK);
+        if (alreadyHasStick) {
+            return;
+        }
+        if (ThreadLocalRandom.current().nextDouble() < leavesStickChance) {
+            event.getBlock().getWorld().dropItemNaturally(
+                    event.getBlock().getLocation().add(0.5, 0.5, 0.5),
+                    new ItemStack(Material.STICK, 1));
         }
     }
 
@@ -123,6 +157,17 @@ public final class NoTreePunchingModule extends AbstractModule implements Listen
         }
     }
 
+    public boolean isKnife(ItemStack stack) {
+        if (stack == null || stack.getType().isAir()) {
+            return false;
+        }
+        CustomItem def = plugin.items().resolve(stack).orElse(null);
+        if (def == null) {
+            return false;
+        }
+        return "flint_knife".equals(def.id()) || "DAGGER".equalsIgnoreCase(def.category());
+    }
+
     private boolean isValidWoodTool(ItemStack stack) {
         if (stack == null || stack.getType().isAir()) {
             return false;
@@ -136,6 +181,9 @@ public final class NoTreePunchingModule extends AbstractModule implements Listen
 
     @Override
     public List<String> debugInfo() {
-        return List.of("blockTreePunch=" + blockTreePunch, "fiberChance=" + fiberDropChance);
+        return List.of("blockTreePunch=" + blockTreePunch,
+                "fiberChance=" + fiberDropChance,
+                "knapChance=" + knapBreakChance,
+                "leavesStickChance=" + leavesStickChance);
     }
 }

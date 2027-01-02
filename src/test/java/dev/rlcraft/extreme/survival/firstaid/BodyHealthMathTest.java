@@ -20,11 +20,19 @@ class BodyHealthMathTest {
     }
 
     @Test
+    void allEightRegionsDefaultToSixHp() {
+        assertEquals(8, BodyPart.values().length);
+        for (BodyPart p : BodyPart.values()) {
+            assertEquals(6.0, p.defaultMaxHp(), 0.001, p.name());
+        }
+    }
+
+    @Test
     void footDamageOverflowsThroughLegToBody() {
         Map<BodyPart, Double> max = fullMax();
         Map<BodyPart, Double> cur = new EnumMap<>(max);
-        // 4 (foot) + 4 (leg) + 2 (body) = 10 damage
-        BodyHealthMath.DamageResult res = BodyHealthMath.applyDamage(cur, max, BodyPart.LEFT_FOOT, 10.0);
+        // 6 (foot) + 6 (leg) + 2 (body) = 14 damage
+        BodyHealthMath.DamageResult res = BodyHealthMath.applyDamage(cur, max, BodyPart.LEFT_FOOT, 14.0);
         assertFalse(res.fatal());
         assertEquals(0.0, res.remaining().get(BodyPart.LEFT_FOOT), 0.001);
         assertEquals(0.0, res.remaining().get(BodyPart.LEFT_LEG), 0.001);
@@ -35,7 +43,7 @@ class BodyHealthMathTest {
     void headZeroIsFatal() {
         Map<BodyPart, Double> max = fullMax();
         Map<BodyPart, Double> cur = new EnumMap<>(max);
-        BodyHealthMath.DamageResult res = BodyHealthMath.applyDamage(cur, max, BodyPart.HEAD, 4.0);
+        BodyHealthMath.DamageResult res = BodyHealthMath.applyDamage(cur, max, BodyPart.HEAD, 6.0);
         assertTrue(res.fatal());
         assertEquals(0.0, res.remaining().get(BodyPart.HEAD), 0.001);
     }
@@ -49,6 +57,38 @@ class BodyHealthMathTest {
         BodyHealthMath.DamageResult res = BodyHealthMath.applyDamage(cur, max, BodyPart.RIGHT_ARM, 3.0);
         assertTrue(res.fatal());
         assertEquals(0.0, res.remaining().get(BodyPart.BODY), 0.001);
+    }
+
+    @Test
+    void sleepHealPercentageMatchesOriginal() {
+        assertEquals(3.0, BodyHealthMath.sleepHealAmount(6.0, 0.50), 0.001);
+        assertEquals(0.0, BodyHealthMath.sleepHealAmount(6.0, 0.0), 0.001);
+        assertEquals(6.0, BodyHealthMath.sleepHealAmount(6.0, 1.5), 0.001);
+    }
+
+    @Test
+    void debuffThresholdBoundariesMatchFirstAidCfg() {
+        // Arms: <= 0.01 -> 2, <= 0.21 -> 1, else 0
+        assertEquals(2, BodyHealthMath.armFatigueStrength(0.0));
+        assertEquals(2, BodyHealthMath.armFatigueStrength(0.01));
+        assertEquals(1, BodyHealthMath.armFatigueStrength(0.0101));
+        assertEquals(1, BodyHealthMath.armFatigueStrength(0.21));
+        assertEquals(0, BodyHealthMath.armFatigueStrength(0.2101));
+
+        // Legs and feet: <= 0.01 -> 4, <= 0.21 -> 2, <= 0.41 -> 1, else 0
+        assertEquals(4, BodyHealthMath.legSlownessStrength(0.0));
+        assertEquals(4, BodyHealthMath.legSlownessStrength(0.01));
+        assertEquals(2, BodyHealthMath.legSlownessStrength(0.0101));
+        assertEquals(2, BodyHealthMath.legSlownessStrength(0.21));
+        assertEquals(1, BodyHealthMath.legSlownessStrength(0.2101));
+        assertEquals(1, BodyHealthMath.legSlownessStrength(0.41));
+        assertEquals(0, BodyHealthMath.legSlownessStrength(0.4101));
+
+        // Body weakness: <= 0.11 -> 2, <= 0.21 -> 1, else 0
+        assertEquals(2, BodyHealthMath.bodyWeaknessStrength(0.11));
+        assertEquals(1, BodyHealthMath.bodyWeaknessStrength(0.1101));
+        assertEquals(1, BodyHealthMath.bodyWeaknessStrength(0.21));
+        assertEquals(0, BodyHealthMath.bodyWeaknessStrength(0.2101));
     }
 
     @Test

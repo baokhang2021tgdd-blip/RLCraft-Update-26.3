@@ -88,7 +88,7 @@ public final class TemperatureModule extends AbstractModule implements Temperatu
         }
         profile.tickTempBuff(seconds);
         double offset = worldOffsets.getOrDefault(player.getWorld().getUID(), 0.0);
-        int daysPerSeason = section().getInt("season.days-per-season", 24);
+        int daysPerSeason = section().getInt("season.days-per-season", Season.DEFAULT_DAYS_PER_SEASON);
         double seasonOffset = section().getBoolean("season.enabled", true)
                 ? Season.ofWorld(player.getWorld(), daysPerSeason).defaultTempOffset()
                 : 0.0;

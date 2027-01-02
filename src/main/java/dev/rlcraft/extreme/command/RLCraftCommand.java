@@ -430,7 +430,8 @@ public final class RLCraftCommand implements CommandExecutor, TabCompleter {
             return true;
         }
         org.bukkit.World world = sender instanceof Player p ? p.getWorld() : Bukkit.getWorlds().getFirst();
-        int days = plugin.configs().bundle().main().getInt("temperature.season.days-per-season", 24);
+        int days = plugin.configs().bundle().main().getInt("temperature.season.days-per-season",
+                dev.rlcraft.extreme.survival.temperature.Season.DEFAULT_DAYS_PER_SEASON);
         dev.rlcraft.extreme.survival.temperature.Season s =
                 dev.rlcraft.extreme.survival.temperature.Season.ofWorld(world, days);
         int day = dev.rlcraft.extreme.survival.temperature.Season.dayInSeason(world, days);

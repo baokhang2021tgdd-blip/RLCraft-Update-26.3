@@ -15,6 +15,10 @@ public interface FirstAidService {
 
     void healAll(Player player);
 
+    double getSleepHealPercentage();
+
+    void applySleepHeal(Player player);
+
     double worstHealthRatio(Player player);
 
     void openGui(Player player);

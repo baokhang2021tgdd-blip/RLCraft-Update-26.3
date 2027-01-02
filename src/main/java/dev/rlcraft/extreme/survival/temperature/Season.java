@@ -8,11 +8,13 @@ import org.bukkit.World;
  */
 public enum Season {
     SPRING("Xuân", "<green>", 0.0),
-    SUMMER("Hạ", "<gold>", 12.0),
-    AUTUMN("Thu", "<yellow>", -2.0),
-    WINTER("Đông", "<aqua>", -16.0);
+    SUMMER("Hạ", "<gold>", 5.0),
+    AUTUMN("Thu", "<yellow>", 0.0),
+    WINTER("Đông", "<aqua>", -14.0);
 
     public static final int TICKS_PER_DAY = 24_000;
+    /** sereneseasons/seasons.cfg: Sub Season Duration = 7 * 3 sub-seasons = 21 days per season. */
+    public static final int DEFAULT_DAYS_PER_SEASON = 21;
 
     private final String displayName;
     private final String colorTag;
