@@ -225,4 +225,6 @@ no_tree_punching:
 realistic_torches:
   # [VERIFIED] torch.burnoutTime = 576000 ticks = 28800s (8 giờ)
   burn-seconds: 28800
+  # [VERIFIED] world.generateLitTorches = false
+  generate-lit-torches: false
   max-tracked: 4000

@@ -434,11 +434,14 @@ public final class RLCraftCommand implements CommandExecutor, TabCompleter {
                 dev.rlcraft.extreme.survival.temperature.Season.DEFAULT_DAYS_PER_SEASON);
         dev.rlcraft.extreme.survival.temperature.Season s =
                 dev.rlcraft.extreme.survival.temperature.Season.ofWorld(world, days);
+        dev.rlcraft.extreme.survival.temperature.Season.SubSeason sub =
+                dev.rlcraft.extreme.survival.temperature.Season.subSeasonOfWorld(world, days);
+        double offset = s.tempOffset(sub);
         int day = dev.rlcraft.extreme.survival.temperature.Season.dayInSeason(world, days);
         sender.sendMessage(plugin.messages().parse("<gray>Mùa hiện tại: " + s.colorTag() + "<bold>"
-                + s.displayName() + "</bold><reset> <dark_gray>|</dark_gray> <gray>Ngày <white>"
+                + sub.displayName() + " " + s.displayName() + "</bold><reset> <dark_gray>|</dark_gray> <gray>Ngày <white>"
                 + day + "/" + days + "</white> <dark_gray>|</dark_gray> Ảnh hưởng nhiệt: <white>"
-                + (s.defaultTempOffset() >= 0 ? "+" : "") + s.defaultTempOffset() + "°</white>"));
+                + (offset >= 0 ? "+" : "") + offset + "°</white>"));
         return true;
     }
 

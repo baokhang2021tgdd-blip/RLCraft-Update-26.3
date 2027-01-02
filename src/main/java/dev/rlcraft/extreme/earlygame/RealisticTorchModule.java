@@ -72,10 +72,19 @@ public final class RealisticTorchModule extends AbstractModule implements Listen
     private final AtomicBoolean dirty = new AtomicBoolean(false);
     private Path storeFile;
     private long burnDurationMs = 28_800_000L; // 576000 ticks = 28800s = 8h (realistictorches.cfg)
+    private boolean generateLitTorches = false; // realistictorches.cfg: world.generateLitTorches=false
     private int maxTracked = 4000;
 
     public RealisticTorchModule(RLCraftPlugin plugin) {
         super(plugin, "realistic_torches", "Đuốc cháy hết hạn (Realistic Torches)");
+    }
+
+    /**
+     * Pure helper for A14-10: tracks a world-generated lit torch only when enabled in config
+     * and the coordinate is not already tracked (preventing duplicate entries).
+     */
+    public static boolean shouldTrackGeneratedTorch(boolean generateLitTorches, boolean alreadyTracked) {
+        return generateLitTorches && !alreadyTracked;
     }
 
     @Override
@@ -105,6 +114,7 @@ public final class RealisticTorchModule extends AbstractModule implements Listen
 
     private void loadConfig() {
         burnDurationMs = Math.max(30L, section().getLong("burn-seconds", 28800L)) * 1000L;
+        generateLitTorches = section().getBoolean("generate-lit-torches", false);
         maxTracked = Math.max(100, section().getInt("max-tracked", 4000));
     }
 
@@ -271,6 +281,7 @@ public final class RealisticTorchModule extends AbstractModule implements Listen
     public List<String> debugInfo() {
         return List.of("trackedTorches=" + burnOutAt.size(),
                 "relightRecipes=" + relightRecipeKeys.size(),
-                "burnSeconds=" + (burnDurationMs / 1000L));
+                "burnSeconds=" + (burnDurationMs / 1000L),
+                "generateLitTorches=" + generateLitTorches);
     }
 }

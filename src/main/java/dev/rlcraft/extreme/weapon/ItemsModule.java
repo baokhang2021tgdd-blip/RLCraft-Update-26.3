@@ -237,7 +237,12 @@ public final class ItemsModule extends AbstractModule implements Listener {
         switch (action) {
             case "BANDAGE" -> {
                 plugin.services().get(ConditionService.class).ifPresent(c -> c.cure(player, BodyCondition.BLEEDING));
-                heal(player, def.actionValue());
+                var faOpt = plugin.services().get(dev.rlcraft.extreme.survival.firstaid.FirstAidService.class);
+                if (faOpt.isPresent()) {
+                    faOpt.get().queueBandageHeal(player);
+                } else {
+                    heal(player, def.actionValue());
+                }
                 player.playSound(player.getLocation(), Sound.ITEM_ARMOR_EQUIP_LEATHER, 0.8f, 1.2f);
             }
             case "ANTIBIOTIC" -> {

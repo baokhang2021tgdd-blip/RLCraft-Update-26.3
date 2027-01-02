@@ -90,7 +90,7 @@ public final class TemperatureModule extends AbstractModule implements Temperatu
         double offset = worldOffsets.getOrDefault(player.getWorld().getUID(), 0.0);
         int daysPerSeason = section().getInt("season.days-per-season", Season.DEFAULT_DAYS_PER_SEASON);
         double seasonOffset = section().getBoolean("season.enabled", true)
-                ? Season.ofWorld(player.getWorld(), daysPerSeason).defaultTempOffset()
+                ? Season.tempOffsetOfWorld(player.getWorld(), daysPerSeason)
                 : 0.0;
         double linerOffset = ArmorLiner.totalOffset(player, profile.temperature());
         TemperatureCalculator.Result res = calculator.calculate(

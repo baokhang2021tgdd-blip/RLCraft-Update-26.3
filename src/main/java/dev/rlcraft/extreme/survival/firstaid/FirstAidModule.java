@@ -45,10 +45,62 @@ import java.util.concurrent.ThreadLocalRandom;
  */
 public final class FirstAidModule extends AbstractModule implements FirstAidService, Listener {
 
+    /** Verified firstaid.cfg internalhealing specification. */
+    public record HealingSpec(String id, long applyTimeMs, int secondsPerHeal, int totalHeals, double hpPerHeal) {
+        public long intervalMs() {
+            return Math.max(1L, secondsPerHeal) * 1000L;
+        }
+    }
+
+    /** Verified v2.9.3 bandage: applyTime=3000ms, secondsPerHeal=4, totalHeals=6 (1 heal = 0.5 heart = 1.0 HP). */
+    public static final HealingSpec BANDAGE_SPEC = new HealingSpec("bandage", 3000L, 4, 6, 1.0);
+    /** Verified v2.9.3 plaster: applyTime=2000ms, secondsPerHeal=2, totalHeals=3 (1 heal = 0.5 heart = 1.0 HP). */
+    public static final HealingSpec PLASTER_SPEC = new HealingSpec("plaster", 2000L, 2, 3, 1.0);
+
+    /** Pure mutable state entry for one queued healing-over-time application. */
+    public static final class ActiveHeal {
+        private final HealingSpec spec;
+        private int remainingHeals;
+        private long nextHealAtMs;
+
+        public ActiveHeal(HealingSpec spec, long nowMs) {
+            this.spec = spec;
+            this.remainingHeals = spec.totalHeals();
+            this.nextHealAtMs = nowMs + spec.applyTimeMs() + spec.intervalMs();
+        }
+
+        public HealingSpec spec() {
+            return spec;
+        }
+
+        public int remainingHeals() {
+            return remainingHeals;
+        }
+
+        public long nextHealAtMs() {
+            return nextHealAtMs;
+        }
+
+        public boolean isFinished() {
+            return remainingHeals <= 0;
+        }
+
+        /** Returns true and advances schedule if a heal tick is due at {@code nowMs}. */
+        public boolean pollDue(long nowMs) {
+            if (remainingHeals <= 0 || nowMs < nextHealAtMs) {
+                return false;
+            }
+            remainingHeals--;
+            nextHealAtMs = nowMs + spec.intervalMs();
+            return true;
+        }
+    }
+
     private final Map<BodyPart, Double> maxHp = new EnumMap<>(BodyPart.class);
     private final Set<UUID> recentResurrect = ConcurrentHashMap.newKeySet();
     private final Set<UUID> forcingDeath = ConcurrentHashMap.newKeySet();
     private final Map<UUID, Set<PotionEffectType>> ownedEffects = new ConcurrentHashMap<>();
+    private final Map<UUID, Map<String, ActiveHeal>> activeHeals = new ConcurrentHashMap<>();
     private boolean disableNaturalRegen = true;
     private double damageScale = 0.65;
     private double sleepHealPercentage = 0.50; // firstaid.cfg: externalhealing.sleepHealPercentage=0.50
@@ -63,6 +115,7 @@ public final class FirstAidModule extends AbstractModule implements FirstAidServ
         provide(FirstAidService.class, this);
         listen(this);
         repeat(40L, 40L, this::tickDebuffs);
+        repeat(20L, 20L, this::tickHealingQueue);
     }
 
     @Override
@@ -75,6 +128,7 @@ public final class FirstAidModule extends AbstractModule implements FirstAidServ
         recentResurrect.clear();
         forcingDeath.clear();
         ownedEffects.clear();
+        activeHeals.clear();
     }
 
     private void loadConfig() {
@@ -441,16 +495,81 @@ public final class FirstAidModule extends AbstractModule implements FirstAidServ
         applyOwnedEffect(player, type, 60, amplifier);
     }
 
+    @Override
+    public boolean queueBandageHeal(Player player) {
+        return queueHeal(player, BANDAGE_SPEC);
+    }
+
+    @Override
+    public boolean queuePlasterHeal(Player player) {
+        return queueHeal(player, PLASTER_SPEC);
+    }
+
+    @Override
+    public void cancelActiveHeals(Player player) {
+        if (player != null) {
+            activeHeals.remove(player.getUniqueId());
+        }
+    }
+
+    private boolean queueHeal(Player player, HealingSpec spec) {
+        if (player == null || spec == null || !player.isOnline() || player.isDead()) {
+            return false;
+        }
+        Map<String, ActiveHeal> map = activeHeals.computeIfAbsent(player.getUniqueId(), k -> new ConcurrentHashMap<>());
+        // Replace existing entry of the same item type rather than stacking duplicate tasks.
+        map.put(spec.id(), new ActiveHeal(spec, System.currentTimeMillis()));
+        return true;
+    }
+
+    private void tickHealingQueue() {
+        if (activeHeals.isEmpty()) {
+            return;
+        }
+        long now = System.currentTimeMillis();
+        var playerIt = activeHeals.entrySet().iterator();
+        while (playerIt.hasNext()) {
+            var entry = playerIt.next();
+            Player player = Bukkit.getPlayer(entry.getKey());
+            if (player == null || !player.isOnline() || player.isDead()
+                    || !plugin.worlds().allowed(player.getWorld())) {
+                playerIt.remove();
+                continue;
+            }
+            Map<String, ActiveHeal> heals = entry.getValue();
+            var healIt = heals.entrySet().iterator();
+            while (healIt.hasNext()) {
+                ActiveHeal heal = healIt.next().getValue();
+                if (heal.pollDue(now)) {
+                    healLowest(player, heal.spec().hpPerHeal());
+                }
+                if (heal.isFinished()) {
+                    healIt.remove();
+                }
+            }
+            if (heals.isEmpty()) {
+                playerIt.remove();
+            }
+        }
+    }
+
+    @EventHandler
+    public void onDeath(org.bukkit.event.entity.PlayerDeathEvent event) {
+        activeHeals.remove(event.getPlayer().getUniqueId());
+    }
+
     @EventHandler
     public void onQuit(org.bukkit.event.player.PlayerQuitEvent event) {
         UUID id = event.getPlayer().getUniqueId();
         ownedEffects.remove(id);
+        activeHeals.remove(id);
         recentResurrect.remove(id);
         forcingDeath.remove(id);
     }
 
     @Override
     public List<String> debugInfo() {
-        return List.of("parts=8", "disableNaturalRegen=" + disableNaturalRegen, "scale=" + damageScale);
+        return List.of("parts=8", "disableNaturalRegen=" + disableNaturalRegen,
+                "scale=" + damageScale, "activeHealPlayers=" + activeHeals.size());
     }
 }
