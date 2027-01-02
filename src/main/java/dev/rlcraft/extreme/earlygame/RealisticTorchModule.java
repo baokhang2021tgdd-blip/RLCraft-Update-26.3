@@ -73,6 +73,8 @@ public final class RealisticTorchModule extends AbstractModule implements Listen
     private Path storeFile;
     private long burnDurationMs = 28_800_000L; // 576000 ticks = 28800s = 8h (realistictorches.cfg)
     private boolean generateLitTorches = false; // realistictorches.cfg: world.generateLitTorches=false
+    private boolean matchboxCreatesFire = true; // realistictorches.cfg: matchbox.createsFire=true
+    private int matchboxDurability = 64;        // realistictorches.cfg: matchbox.durability=64 (maxDamage=63)
     private int maxTracked = 4000;
 
     public RealisticTorchModule(RLCraftPlugin plugin) {
@@ -85,6 +87,11 @@ public final class RealisticTorchModule extends AbstractModule implements Listen
      */
     public static boolean shouldTrackGeneratedTorch(boolean generateLitTorches, boolean alreadyTracked) {
         return generateLitTorches && !alreadyTracked;
+    }
+
+    /** Pure helper for A14-10: validates matchbox fire creation conditions. */
+    public static boolean shouldCreateMatchboxFire(boolean createsFire, boolean isAirTarget, int remainingUses) {
+        return createsFire && isAirTarget && remainingUses > 0;
     }
 
     @Override
@@ -115,17 +122,62 @@ public final class RealisticTorchModule extends AbstractModule implements Listen
     private void loadConfig() {
         burnDurationMs = Math.max(30L, section().getLong("burn-seconds", 28800L)) * 1000L;
         generateLitTorches = section().getBoolean("generate-lit-torches", false);
+        matchboxCreatesFire = section().getBoolean("matchbox-creates-fire", true);
+        matchboxDurability = Math.max(1, section().getInt("matchbox-durability", 64));
         maxTracked = Math.max(100, section().getInt("max-tracked", 4000));
     }
 
     private void registerRelightRecipes() {
         ItemStack unlit = plugin.items().create("unlit_torch", 1);
-        if (unlit == null) {
+        if (unlit != null) {
+            RecipeChoice unlitChoice = new RecipeChoice.ExactChoice(List.of(unlit));
+            addRelightRecipe("relight_torch_coal", unlitChoice, Material.COAL);
+            addRelightRecipe("relight_torch_charcoal", unlitChoice, Material.CHARCOAL);
+        }
+        registerMatchboxRecipes(unlit);
+    }
+
+    /**
+     * Registers exact verified recipes from {@code RealisticTorches-1.12.2-2.1.2.jar}:
+     * - {@code matchbox.json}: shaped ["PPP", "SSS"] (paper + any wooden slab) -> 1 matchbox
+     * - {@code matchbox_repair.json}: shapeless 2 matchbox -> 1 matchbox
+     * - {@code torch_lit.json}: shapeless 1 unlit_torch + 1 matchbox -> 1 torch
+     */
+    private void registerMatchboxRecipes(ItemStack unlit) {
+        ItemStack matchbox = plugin.items().create("matchbox", 1);
+        if (matchbox == null) {
             return;
         }
-        RecipeChoice unlitChoice = new RecipeChoice.ExactChoice(List.of(unlit));
-        addRelightRecipe("relight_torch_coal", unlitChoice, Material.COAL);
-        addRelightRecipe("relight_torch_charcoal", unlitChoice, Material.CHARCOAL);
+        // 1. matchbox.json
+        NamespacedKey craftKey = Keys.key("matchbox");
+        Bukkit.removeRecipe(craftKey);
+        org.bukkit.inventory.ShapedRecipe craft = new org.bukkit.inventory.ShapedRecipe(craftKey, matchbox);
+        craft.shape("PPP", "SSS");
+        craft.setIngredient('P', Material.PAPER);
+        craft.setIngredient('S', new RecipeChoice.MaterialChoice(org.bukkit.Tag.WOODEN_SLABS));
+        Bukkit.addRecipe(craft);
+        relightRecipeKeys.add(craftKey);
+
+        // 2. matchbox_repair.json
+        NamespacedKey repairKey = Keys.key("matchbox_repair");
+        Bukkit.removeRecipe(repairKey);
+        RecipeChoice matchboxChoice = new RecipeChoice.ExactChoice(List.of(matchbox));
+        ShapelessRecipe repair = new ShapelessRecipe(repairKey, matchbox.clone());
+        repair.addIngredient(matchboxChoice);
+        repair.addIngredient(matchboxChoice);
+        Bukkit.addRecipe(repair);
+        relightRecipeKeys.add(repairKey);
+
+        // 3. torch_lit.json (unlit_torch + matchbox -> torch)
+        if (unlit != null) {
+            NamespacedKey lightKey = Keys.key("relight_torch_matchbox");
+            Bukkit.removeRecipe(lightKey);
+            ShapelessRecipe light = new ShapelessRecipe(lightKey, new ItemStack(Material.TORCH, 1));
+            light.addIngredient(new RecipeChoice.ExactChoice(List.of(unlit)));
+            light.addIngredient(matchboxChoice);
+            Bukkit.addRecipe(light);
+            relightRecipeKeys.add(lightKey);
+        }
     }
 
     private void addRelightRecipe(String id, RecipeChoice unlitChoice, Material fuel) {
@@ -273,6 +325,53 @@ public final class RealisticTorchModule extends AbstractModule implements Listen
         }
     }
 
+    @EventHandler(priority = EventPriority.NORMAL, ignoreCancelled = true)
+    public void onMatchboxFire(PlayerInteractEvent event) {
+        if (event.getHand() != EquipmentSlot.HAND || event.getAction() != org.bukkit.event.block.Action.RIGHT_CLICK_BLOCK) {
+            return;
+        }
+        ItemStack held = event.getItem();
+        if (held == null || held.getType().isAir()) {
+            return;
+        }
+        var defOpt = plugin.items().resolve(held);
+        if (defOpt.isEmpty() || !"matchbox".equals(defOpt.get().id())) {
+            return;
+        }
+        event.setCancelled(true);
+        Block clicked = event.getClickedBlock();
+        if (clicked == null || event.getBlockFace() == null) {
+            return;
+        }
+        Block target = clicked.getRelative(event.getBlockFace());
+        int uses = dev.rlcraft.extreme.item.ItemFactory.getUses(held, defOpt.get());
+        if (!shouldCreateMatchboxFire(matchboxCreatesFire, target.getType().isAir(), uses)) {
+            return;
+        }
+        target.setType(Material.FIRE, true);
+        target.getWorld().playSound(target.getLocation(), Sound.ITEM_FLINTANDSTEEL_USE, 1.0f, 0.8f + (float) (Math.random() * 0.4));
+        int nextUses = uses - 1;
+        if (nextUses <= 0) {
+            held.setAmount(held.getAmount() - 1);
+        } else {
+            dev.rlcraft.extreme.item.ItemFactory.setUses(plugin, held, defOpt.get(), nextUses);
+        }
+    }
+
+    /** Matches ItemMatchbox#setNoRepair(): disables anvil repair on matchbox items. */
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onMatchboxAnvil(org.bukkit.event.inventory.PrepareAnvilEvent event) {
+        for (ItemStack slot : event.getInventory().getContents()) {
+            if (slot != null && !slot.getType().isAir()) {
+                var def = plugin.items().resolve(slot);
+                if (def.isPresent() && "matchbox".equals(def.get().id())) {
+                    event.setResult(null);
+                    return;
+                }
+            }
+        }
+    }
+
     private static boolean isLitTorch(Material type) {
         return type == Material.TORCH || type == Material.WALL_TORCH;
     }
@@ -282,6 +381,8 @@ public final class RealisticTorchModule extends AbstractModule implements Listen
         return List.of("trackedTorches=" + burnOutAt.size(),
                 "relightRecipes=" + relightRecipeKeys.size(),
                 "burnSeconds=" + (burnDurationMs / 1000L),
-                "generateLitTorches=" + generateLitTorches);
+                "generateLitTorches=" + generateLitTorches,
+                "matchboxCreatesFire=" + matchboxCreatesFire,
+                "matchboxDurability=" + matchboxDurability);
     }
 }

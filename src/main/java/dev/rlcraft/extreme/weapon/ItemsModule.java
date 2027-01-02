@@ -245,6 +245,15 @@ public final class ItemsModule extends AbstractModule implements Listener {
                 }
                 player.playSound(player.getLocation(), Sound.ITEM_ARMOR_EQUIP_LEATHER, 0.8f, 1.2f);
             }
+            case "PLASTER" -> {
+                var faOpt = plugin.services().get(dev.rlcraft.extreme.survival.firstaid.FirstAidService.class);
+                if (faOpt.isPresent()) {
+                    faOpt.get().queuePlasterHeal(player);
+                } else {
+                    heal(player, def.actionValue());
+                }
+                player.playSound(player.getLocation(), Sound.ITEM_ARMOR_EQUIP_LEATHER, 0.7f, 1.4f);
+            }
             case "ANTIBIOTIC" -> {
                 plugin.services().get(ConditionService.class).ifPresent(c -> c.cure(player, BodyCondition.INFECTION));
                 player.playSound(player.getLocation(), Sound.ENTITY_GENERIC_DRINK, 0.8f, 1.1f);

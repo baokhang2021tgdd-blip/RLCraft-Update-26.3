@@ -38,7 +38,12 @@ import java.util.Map;
  */
 public final class ProgressionModule extends AbstractModule implements ProgressionService, Listener {
 
-    private LevelCurve curve = new LevelCurve(100.0, 1.35, 50);
+    private LevelCurve curve = new LevelCurve(100.0, 1.35, ReskillableMath.DEFAULT_LEVEL_CAP);
+    private int baseLevelCost = ReskillableMath.DEFAULT_BASE_LEVEL_COST;
+    private int levelCap = ReskillableMath.DEFAULT_LEVEL_CAP;
+    private int skillPointInterval = ReskillableMath.DEFAULT_SKILL_POINT_INTERVAL;
+    private final Map<Integer, Integer> levelStaggering = new java.util.HashMap<>(ReskillableMath.DEFAULT_LEVEL_STAGGERING);
+    private final Map<java.util.UUID, Object> purchaseLocks = new java.util.concurrent.ConcurrentHashMap<>();
     private final Map<Material, Map<SkillType, Integer>> vanillaReqs = new EnumMap<>(Material.class);
 
     public ProgressionModule(RLCraftPlugin plugin) {
@@ -57,12 +62,32 @@ public final class ProgressionModule extends AbstractModule implements Progressi
         loadConfig();
     }
 
+    @Override
+    protected void onDisable() {
+        purchaseLocks.clear();
+    }
+
     private void loadConfig() {
         ConfigurationSection cfg = section();
+        baseLevelCost = Math.max(0, cfg.getInt("reskillable.base-level-cost", ReskillableMath.DEFAULT_BASE_LEVEL_COST));
+        levelCap = Math.max(1, cfg.getInt("reskillable.level-cap", ReskillableMath.DEFAULT_LEVEL_CAP));
+        skillPointInterval = Math.max(1, cfg.getInt("reskillable.skill-point-interval", ReskillableMath.DEFAULT_SKILL_POINT_INTERVAL));
+        levelStaggering.clear();
+        ConfigurationSection stag = cfg.getConfigurationSection("reskillable.level-staggering");
+        if (stag != null) {
+            for (String k : stag.getKeys(false)) {
+                try {
+                    levelStaggering.put(Integer.parseInt(k.trim()), stag.getInt(k));
+                } catch (NumberFormatException ignored) {
+                }
+            }
+        } else {
+            levelStaggering.putAll(ReskillableMath.DEFAULT_LEVEL_STAGGERING);
+        }
         curve = new LevelCurve(
                 cfg.getDouble("curve.base-xp", 100.0),
                 cfg.getDouble("curve.exponent", 1.35),
-                cfg.getInt("curve.max-level", 50)
+                levelCap
         );
         vanillaReqs.clear();
         ConfigurationSection gate = cfg.getConfigurationSection("vanilla-requirements");
@@ -303,6 +328,70 @@ public final class ProgressionModule extends AbstractModule implements Progressi
             return Collections.emptyMap();
         }
         return vanillaReqs.getOrDefault(item.getType(), Collections.emptyMap());
+    }
+
+    @Override
+    public int getLevelUpCost(Player player, SkillType skill) {
+        if (player == null || skill == null) {
+            return ReskillableMath.levelUpCost(1, baseLevelCost, levelStaggering);
+        }
+        return ReskillableMath.levelUpCost(getLevel(player, skill), baseLevelCost, levelStaggering);
+    }
+
+    @Override
+    public int getSkillRank(Player player, SkillType skill) {
+        if (player == null || skill == null) {
+            return 0;
+        }
+        return ReskillableMath.rank(getLevel(player, skill), levelCap);
+    }
+
+    @Override
+    public ReskillableMath.PurchaseResult purchaseLevelUp(Player player, SkillType skill) {
+        if (player == null || skill == null) {
+            return ReskillableMath.PurchaseResult.INVALID_SKILL;
+        }
+        Object lock = purchaseLocks.computeIfAbsent(player.getUniqueId(), k -> new Object());
+        synchronized (lock) {
+            PlayerProfile p = plugin.data().getOrCreate(player);
+            int currentLevel = curve.levelForXp(p.xp(skill.name()));
+            int cost = ReskillableMath.levelUpCost(currentLevel, baseLevelCost, levelStaggering);
+            boolean creative = player.getGameMode() == GameMode.CREATIVE;
+            ReskillableMath.PurchaseResult result = ReskillableMath.evaluatePurchase(
+                    true, currentLevel, levelCap, player.getLevel(), cost, creative);
+            if (result != ReskillableMath.PurchaseResult.SUCCESS) {
+                return result;
+            }
+            if (!creative) {
+                int newTotalXp = ReskillableMath.drainXpForPurchase(
+                        player.getTotalExperience(), player.getLevel(), cost);
+                if (newTotalXp < 0) {
+                    return ReskillableMath.PurchaseResult.INSUFFICIENT_XP;
+                }
+                player.setExp(0.0f);
+                player.setLevel(0);
+                player.setTotalExperience(0);
+                if (newTotalXp > 0) {
+                    player.giveExp(newTotalXp);
+                }
+            }
+            int nextLevel = currentLevel + 1;
+            double delta = Math.max(0.0, curve.xpForLevel(nextLevel) - p.xp(skill.name()));
+            if (delta > 0.0) {
+                p.addXp(skill.name(), delta);
+            }
+            player.playSound(player.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 0.85f, 1.2f);
+            plugin.messages().send(player, "progression.level-up",
+                    MessageService.ph("skill", skill.displayName()),
+                    MessageService.ph("icon", skill.icon()),
+                    MessageService.ph("level", nextLevel));
+            return ReskillableMath.PurchaseResult.SUCCESS;
+        }
+    }
+
+    @EventHandler
+    public void onQuit(org.bukkit.event.player.PlayerQuitEvent event) {
+        purchaseLocks.remove(event.getPlayer().getUniqueId());
     }
 
     @Override

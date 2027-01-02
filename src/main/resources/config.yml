@@ -121,10 +121,17 @@ sleep:
 
 progression:
   ignore-spawner-xp: true
+  # [VERIFIED] Reskillable-1.12.2-1.13.0.jar + config/reskillable.cfg
+  reskillable:
+    base-level-cost: 1
+    level-cap: 32
+    skill-point-interval: 2
+    level-staggering:
+      "1": 1
   curve:
     base-xp: 100.0
     exponent: 1.35
-    max-level: 50
+    max-level: 32
   vanilla-requirements:
     IRON_SWORD: { attack: 2 }
     IRON_PICKAXE: { mining: 2 }
@@ -227,4 +234,7 @@ realistic_torches:
   burn-seconds: 28800
   # [VERIFIED] world.generateLitTorches = false
   generate-lit-torches: false
+  # [VERIFIED] matchbox.createsFire = true, matchbox.durability = 64
+  matchbox-creates-fire: true
+  matchbox-durability: 64
   max-tracked: 4000

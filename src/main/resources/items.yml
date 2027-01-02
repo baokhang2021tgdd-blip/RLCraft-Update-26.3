@@ -364,3 +364,35 @@ items:
       shape: ["WWW"]
       keys:
         W: WHITE_WOOL
+
+  plaster:
+    category: HEALING
+    material: PAPER
+    custom-model-data: 100024
+    rarity: COMMON
+    name: "<green>Băng Dán Y Tế (Plaster)</green>"
+    cooldown-seconds: 2
+    lore:
+      - "<gray>Hồi nhẹ sinh lực theo thời gian (First Aid).</gray>"
+      - "<dark_gray>Nhấp phải để sử dụng (3 × 1.0 HP).</dark_gray>"
+    action:
+      type: PLASTER
+      value: 3.0
+    recipe:
+      type: shapeless
+      ingredients: [STRING, PAPER]
+
+  matchbox:
+    category: TOOL
+    material: FLINT_AND_STEEL
+    custom-model-data: 100025
+    rarity: COMMON
+    name: "<gold>Hộp Diêm (Matchbox)</gold>"
+    max-stack-size: 1
+    max-uses: 64
+    lore:
+      - "<gray>Dùng để châm đuốc tắt và tạo lửa.</gray>"
+      - "<dark_gray>64 lượt sử dụng (Realistic Torches).</dark_gray>"
+    action:
+      type: MATCHBOX
+      value: 1.0
